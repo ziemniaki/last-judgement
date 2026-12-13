@@ -64,19 +64,23 @@ button.onclick=async()=>{
  if((heading==null||t< -2)&&Math.abs(pose[7])<.94)heading=Math.atan2(-pose[6],pose[8])
  basis=multiply(Y(heading||0),pose)
  }else basis=multiply(Y(yaw+(manual?0:.32*S(.056*t))),X(pitch))
- if(count%4===0)pan(basis)
- renderer.draw(t,basis,vr)
+ const weather=renderer.draw(t,basis,vr)
+ if(count%4===0)pan(basis,weather)
  if(now-previous>22)slow++
  previous=now
  if(++count%100===0){
- if(slow>34&&scale>.92){scale=Math.max(.92,scale*.84);renderer.size(scale)}
+ if(slow>34&&scale>.98){scale=Math.max(.98,scale*.84);renderer.size(scale)}
+ else if(slow<3&&count%600===0){
+ const cap=Math.min(devicePixelRatio,Math.sqrt(1760000/(width*height)))
+ if(scale<cap-.05){scale=Math.min(cap,scale*1.08);renderer.size(scale)}
+ }
  slow=0
  }
- if(t<144)requestAnimationFrame(frame)
- else {lock?.release();document.onvisibilitychange=null;ctx.close()}
+ requestAnimationFrame(frame)
+
  }
  requestAnimationFrame(frame)
 }
-Promise.all(['throne','witness'].map(async name=>{
+Promise.all(['throne','witness','choir','garden','arcade'].map(async name=>{
  let img=new Image();img.src=name+'.webp';await img.decode();return img
 })).then(images=>{renderer=theatre(canvas,images);ready()}).catch(e=>{label.textContent='Unable to load';note.textContent=e.message;console.error(e)})
