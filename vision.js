@@ -1,7 +1,7 @@
 // The witness is at the origin. Distances are in metres.
 function theatre(canvas,images){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true})
- if(!gl)throw Error('WebGL 2 is unavailable. Try opening in Safari.')
+ if(!gl)return lantern(canvas,images)
  const common=`#version 300 es
  precision highp float;
  uniform float t,eye,aspect,zoom;

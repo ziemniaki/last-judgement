@@ -9,7 +9,7 @@
 main:before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 70% 41%,transparent 28%,#08050666);pointer-events:none}
 article{min-height:100%;padding:max(4vh,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-left)) max(4vh,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between;position:relative}
 header,footer,button,span{display:flex;align-items:center;gap:14px}header,footer,button,small{font:500 11px/1.5 Arial,sans-serif;letter-spacing:.23em;text-transform:uppercase}header,footer{justify-content:space-between;color:#efc998}
-i{display:block;width:60px;height:1px;background:currentColor}section{padding:5vh 0}h1{font-size:min(8.7vw,15vh);letter-spacing:-.06em;font-weight:400;line-height:.91;margin:0 0 .32em;text-shadow:0 3px 30px #120604}em{font-weight:400;font-size:.81em}
+i{display:block;width:60px;height:1px;background:currentColor}section{padding:5vh 0}h1{font-size:min(8.7vw,15vh);letter-spacing:-.06em;font-weight:400;line-height:.91;margin:0 0 .32em;text-shadow:0 3px 30px #120604}em{margin-right:.09em;font-weight:400;font-size:.81em}
 p{color:#edddd1;font-size:clamp(16px,1.4vw,23px);line-height:1.55;margin:0 0 1.7em}button{background:#ffdfaa;color:#21140d;border:0;padding:17px 26px;cursor:pointer;font-weight:600;letter-spacing:.18em;transition:.3s}button:hover{background:#fff3dc}button:disabled{opacity:.68}small{display:block;letter-spacing:.05em;text-transform:none;font-size:13px;margin-top:16px;color:#ebd6bc;max-width:380px}svg{width:26px;height:23px;fill:none;stroke:currentColor;stroke-width:1.4}header svg{width:44px;height:44px}footer{font-size:10px}b{font:italic 20px Georgia;letter-spacing:0;text-transform:none}
 @media(min-aspect-ratio:3/2){main{background-size:cover,cover,135% auto;background-position:center,center,0% 12%}}
 @media(max-aspect-ratio:1/1){main{background:linear-gradient(#07060666,transparent 23%,#08060777 40%,#090708 66%),url(witness.webp) center top/auto 78% no-repeat,#090708}article{padding:3vh 7vw 5vh}section{margin-top:auto}h1{font-size:min(16.2vw,11vh)}header,footer{font-size:9px}i{width:24px}button{justify-content:center;width:100%}small{text-align:center}p{margin-bottom:20px}header svg{width:34px}}
@@ -22,4 +22,4 @@ p{color:#edddd1;font-size:clamp(16px,1.4vw,23px);line-height:1.55;margin:0 0 1.7
 <small role="status"></small></section>
 <footer><span>Headphones recommended</span><b>✧</b><span>Cardboard VR</span></footer>
 </article></main>
-<script src="score.js"></script><script src="vision.js"></script><script src="ritual.js"></script></body></html>
+<script src="score.js"></script><script src="fallback.js"></script><script src="vision.js?v=2"></script><script src="ritual.js"></script></body></html>
