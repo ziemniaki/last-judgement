@@ -80,8 +80,18 @@ function score(ctx,start){
   }
   next=at+gap
  }
- return (basis,weather=.5)=>{
+ let approaching=false
+ return (basis,weather=.5,close=0)=>{
   const t=ctx.currentTime-start
+  if(close>.46&&!approaching){
+   approaching=true
+   const ch=Math.floor(random()*8)
+   for(let i=0;i<8;i++){
+    const f=146.83*[2,3,4,5,7,9,11,13][i]
+    tone((ch+i)%8,t+.06+.225*i,7.5,f*1.013,f,.024/(1+i*.16),.14+.09*i)
+   }
+  }
+  if(close<.08)approaching=false
   if(t+2>next)phrase(Math.max(next,t+.06),weather)
   voices.forEach((v,i)=>v.pan.setTargetAtTime(.86*(Math.sin(i*Math.PI/4)*basis[0]-Math.cos(i*Math.PI/4)*basis[2]),ctx.currentTime,.065))
  }

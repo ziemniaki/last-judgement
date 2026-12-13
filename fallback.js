@@ -1,23 +1,36 @@
 // CPU path for browsers without WebGL. Interpolate directions in small tiles.
 function lantern(canvas,images){
+ // Feather the circular effects before drawing them onto tangent planes.
+ const src=images[3],veil=document.createElement('canvas'),vctx=veil.getContext('2d')
+ veil.width=src.width;veil.height=src.height;vctx.drawImage(src,0,0)
+ vctx.globalCompositeOperation='destination-in'
+ for(let i=0;i<2;i++){
+  const r=src.width/4,x=r*(1+2*i)
+  const g=vctx.createRadialGradient(x,r,r*.83,x,r,r)
+  g.addColorStop(0,'white');g.addColorStop(1,'transparent')
+  vctx.fillStyle=g;vctx.fillRect(2*r*i,0,2*r,src.height)
+ }
+ images[3]=veil
  const world=procession(),c=canvas.getContext('2d',{alpha:false}),sheet=document.createElement('canvas'),s=sheet.getContext('2d')
  const pixels=new Uint32Array(images[0].getContext('2d').getImageData(0,0,2048,1024).data.buffer)
  let buf,out,w,h
   function size(scale){
  const k=Math.min(scale,Math.sqrt(650000/(innerWidth*innerHeight)))
- canvas.width=2*Math.round(k*innerWidth/2);canvas.height=Math.round(k*innerHeight)
+ canvas.width=2*Math.round(k*canvas.clientWidth/2);canvas.height=Math.round(k*canvas.clientHeight)
  }
  function draw(t,m,dual){
- const {data,weather}=world(t)
+ const {data,weather,close}=world(t)
  let vw=canvas.width/(dual?2:1),vh=canvas.height,z=dual?.96:.715
  if(w!==vw||h!==vh){
  w=sheet.width=vw;h=sheet.height=vh;buf=s.createImageData(w,h);out=new Uint32Array(buf.data.buffer)
  }
+ const ct=Math.cos(.009*t),st=Math.sin(.009*t),cp=Math.cos(.006*t),sp=Math.sin(.006*t)
  function uv(x,y){
  let u=(2*x-w)*z/h,v=(h-2*y)*z/h
  if(dual){let r=u*u+v*v;u*=.87+.13*r;v*=.87+.13*r}
  let X=m[0]*u+m[3]*v-m[6],Y=m[1]*u+m[4]*v-m[7],Z=m[2]*u+m[5]*v-m[8]
- return [1024+325.949*Math.atan2(X,-Z),512-325.949*Math.atan2(Y,Math.hypot(X,Z))]
+ const xx=X*ct-Y*st,yy=X*st+Y*ct,zz=yy*sp+Z*cp
+ return [1024+325.949*Math.atan2(xx,-zz),512-325.949*Math.atan2(yy*cp-Z*sp,Math.hypot(xx,zz))]
  }
  for(let y=0;y<h;y+=6){
  let l=uv(0,y),b=uv(0,y+6)
@@ -46,38 +59,41 @@ function lantern(canvas,images){
  let u=w/2+f*(x*m[0]+y*m[1]+z*m[2]-(dual?(i-.5)*.062:0))/depth,v=h/2-f*(x*m[3]+y*m[4]+z*m[5])/depth
  return [u,v,f/depth]
  }
- // Approximate the curved paintings with local tangent patches.
- for(let j=0;j<data.length;j+=12){
- const a=data[j],b=data[j+1],r=data[j+2],bank=data[j+3],sw=data[j+4],sh=data[j+5],id=data[j+6]
- const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cr=Math.cos(bank),sr=Math.sin(bank)
- const atlas=images[1]
- const sx=id%4*.25,sy=Math.floor(id/4)*.25
- const tw=.25,th=.25
- // Keep each transparent wash intact. Only the receding staircase needs strips.
- const nx=1,ny=id===3?32:1
- const span=sw
-  function point(u,v){
- if(id===1)v*=1+.06*Math.sin(.47*t)
- const x=u*cr-v*sr,y=u*sr+v*cr
- const dx=Math.sin(x)*Math.cos(y),dy=Math.sin(y),dz=-Math.cos(x)*Math.cos(y)
- const z=dy*sb+dz*cb
- const radius=r*(id===3?1+v*1.58:1)
- return project(radius*(dx*ca-z*sa),radius*(dy*cb-dz*sb),radius*(dx*sa+z*ca))
+ // The fallback samples the same rotated sphere bases and atlas rectangles.
+ for(let j=0;j<data.length;j+=16){
+ const id=data[j+12],r=data[j+3],sw=data[j+7],sh=data[j+11]
+ const band=id>=4&&id<=6
+ const atlas=images[id<4?1:band?2:3]
+ const sx=id<4?id%2*.5:band?data[j+14]:(id-7)*.5
+ const sy=id<4?Math.floor(id/2)*.5:band?(id-4)/3:0
+ const tw=band?data[j+15]:.5,th=id<4?.5:band?1/3:1
+ const lat=id===5?-.71:id===6?.87:.62-.6*(sh-.24)/.64
+ const nx=band?8:1
+ const sb=Math.sin(lat),cb=Math.cos(lat)
+ function point(u,v){
+  let x=u,y=v,z=1
+  if(band){
+   const b=Math.cos(v+lat),e=Math.sin(v+lat),g=Math.cos(u)*b
+   x=Math.sin(u)*b;y=cb*e-sb*g;z=sb*e+cb*g
+  }
+  return project(r*(x*data[j]+y*data[j+4]+z*data[j+8]),r*(x*data[j+1]+y*data[j+5]+z*data[j+9]),r*(x*data[j+2]+y*data[j+6]+z*data[j+10]))
  }
- c.globalAlpha=data[j+8]
- if(!c.globalAlpha)continue
- for(let row=0;row<ny;row++)for(let col=0;col<nx;col++){
- const u=((col+.5)/nx-.5)*span,v=(.5-(row+.5)/ny)*sh
- const p=point(u,v)
- if(!p||p[0]<-w||p[0]>2*w||p[1]<-h||p[1]>2*h)continue
- const right=point(u+span/nx*.004,v),down=point(u,v-sh/ny*.004)
- if(!right||!down)continue
- c.save();c.transform((right[0]-p[0])*250,(right[1]-p[1])*250,(down[0]-p[0])*250,(down[1]-p[1])*250,p[0],p[1])
- c.drawImage(atlas,(sx+tw*col/nx)*atlas.width,(sy+th*row/ny)*atlas.height,tw/nx*atlas.width,th/ny*atlas.height,-.5,id===3?-.532:-.5,1,id===3?1.064:1)
- c.restore()
+ const alpha=data[j+13]
+ c.globalCompositeOperation=id===4||id>=7?'lighter':'source-over'
+ for(let col=0;col<nx;col++){
+  const u=((col+.5)/nx-.5)*sw,p=point(u,0)
+  if(!p||p[0]<-w||p[0]>2*w||p[1]<-h||p[1]>2*h)continue
+  const right=point(u+sw/nx*.002,0),down=point(u,-sh*.002)
+  if(!right||!down)continue
+  const distance=Math.min(p[0]/w,1-p[0]/w,p[1]/h,1-p[1]/h)
+  c.globalAlpha=alpha*Math.min(1,Math.max(0,1.05+distance*2.7))*(.91+.09*Math.sin(t*1.6+j))
+  c.save();c.transform((right[0]-p[0])*500,(right[1]-p[1])*500,(down[0]-p[0])*500,(down[1]-p[1])*500,p[0],p[1])
+  c.drawImage(atlas,(sx+tw*col/nx)*atlas.width,sy*atlas.height,tw/nx*atlas.width,th*atlas.height,-.5,-.5,1,1)
+  c.restore()
  }
  }
- c.globalAlpha=1
+ c.globalCompositeOperation='source-over'
+  c.globalAlpha=1
  for(let j=0;j<540;j++){
  let a=j*2.4+t*.024,r=2+j%11,y=(j*13.531+t*(.1+j%6*.045)+1.1*Math.sin(t*.12))%24-12
  let q=project(r*Math.cos(a),y,r*Math.sin(a))
@@ -87,7 +103,7 @@ function lantern(canvas,images){
  }
  wash('#ffcb86',.021*light);wash('#000',1-ramp(-3,2));c.restore()
  }
- return weather
+ return {weather,close}
  }
  return {draw,size}
 }

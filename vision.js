@@ -6,7 +6,7 @@ function theatre(canvas,images){
  precision highp float;
  uniform float t,eye,aspect,zoom;
  uniform mat3 basis;
- uniform sampler2D horizon,icons;
+ uniform sampler2D horizon,icons,scripture,flux;
  const float pi=3.14159265;
  mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
  float hash(float x){return fract(sin(x*13.483)*4231.7);}
@@ -22,8 +22,8 @@ function theatre(canvas,images){
   }
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
   gl.useProgram(p)
-  let u={};for(let k of ['t','eye','aspect','basis','zoom','icons','frame','dual','layers[0]','weather'])u[k]=gl.getUniformLocation(p,k)
-  gl.uniform1i(u.icons,1);gl.uniform1i(u.frame,2)
+  let u={};for(let k of ['t','eye','aspect','basis','zoom','icons','scripture','flux','frame','dual','layers[0]','weather'])u[k]=gl.getUniformLocation(p,k)
+  gl.uniform1i(u.icons,1);gl.uniform1i(u.scripture,2);gl.uniform1i(u.flux,3);gl.uniform1i(u.frame,4)
   return {p,u}
  }
  const screen=`out vec2 uv;
@@ -31,24 +31,22 @@ function theatre(canvas,images){
  const sky=program(screen,`in vec2 uv;out vec4 color;
  void main(){
  vec3 d=normalize(basis*vec3((uv*2.-1.)*vec2(aspect,1.)*zoom,-1.));
+ d.xy=rot(.009*t)*d.xy;
+ d.yz=rot(.006*t)*d.yz;
  float a=atan(d.x,-d.z),h=asin(clamp(d.y,-1.,1.));
- float water=max(0.,-h-.085);
- float swell=sin(h*235.+t*.88+sin(a*25.-t*.32))+sin(h*131.-t*.53);
- float u=.5+a/(2.*pi);
- float v=.5-h/pi;
- u+=.004*swell*smoothstep(0.,.24,water)+.016*sin(.18*t+h*4.)*smoothstep(.24,.91,h);
- v+=.002*swell*smoothstep(0.,.12,water);
- vec3 c=textureLod(horizon,vec2(u,v),0.).rgb;
- float glitter=pow(max(0.,cos(384.*h+swell*3.)),5.)*.18+.13;
- float wake=exp(-abs(d.x+.018*swell)*16.-water*4.)*smoothstep(0.,.03,water);
- c+=mix(vec3(1.,.79,.49),vec3(1.,.12,.036),step(0.,d.z))*wake*glitter;
- float light=sin(4.*a+sin(7.*h+.15*t)-t*.1)*.5+.5;
- c*=.81+.21*light+.28*weather;
- c+=vec3(.034,.12,.13)*light*weather*smoothstep(.15,.55,h);
- c=mix(c,vec3(.013,.029,.052),smoothstep(1.11,1.56,abs(h)));
+ vec2 uv0=vec2(.5+a/(2.*pi),.5-h/pi);
+ vec3 c=textureLod(horizon,uv0,0.).rgb;
+ float wave=d.y+.21*sin(4.*a+t*.12)*cos(h)+.096*sin(9.*a-1.6*h+t*.21)*cos(h);
+ float flare=pow(.5+.5*cos(t*.43+sin(t*.253)),7.);
+ float veil=exp(-abs(wave)*6.);
+ vec3 ink=mix(vec3(.054,.26,.38),vec3(.55,.105,.034),.5+.5*sin(t*.17+d.x*3.));
+ float threads=pow(max(0.,cos(190.*wave+sin(a*14.+t)*3.)),14.);
+ c+=ink*veil*(.12+.25*weather+threads*.31+flare*.55);
+ c+=vec3(.4,.12,.02)*pow(max(0.,-d.z),27.)*(.46+.47*flare);
+ c=mix(c,vec3(.013,.015,.038),smoothstep(1.33,1.57,abs(h)));
  color=vec4(c*fade(),1.);
  }`)
-  const project=`
+   const project=`
  void project(vec3 w){
  vec3 p=transpose(basis)*(w-vec3(0.,-.105,0.)-basis*vec3(0.,.105,-.095));p.x-=eye;
  float z=-p.z;
@@ -56,46 +54,57 @@ function theatre(canvas,images){
  }
  vec2 quad(){int k=gl_VertexID%6;return vec2(k==1||k==2||k==4?1.:0.,k==2||k==4||k==5?1.:0.);}
  `
- // Each glyph occupies its own curved surface.
+ // Columns hold the radial basis, radius, angular extents and atlas coordinates.
  const paint=program(project+`
- uniform vec4 layers[180];
- out vec2 st;
- out vec3 tint;
- out float opacity;
+ uniform vec4 layers[216];
+ out vec2 st,q0;
+ flat out int id;
+ out float opacity,power;
  void main(){
- int j=gl_InstanceID*3;
- vec4 o=layers[j],s=layers[j+1],motion=layers[j+2];
- int id=int(s.z);
- int tile=gl_VertexID/6;
+ int j=gl_InstanceID*4,tile=gl_VertexID/6;
+ vec4 X=layers[j],Y=layers[j+1],Z=layers[j+2],s=layers[j+3];
+ id=int(s.x);
  vec2 q=(vec2(tile%16,tile/16)+quad())/vec2(16.,10.);
- vec2 xy=(q-.5)*s.xy;
- float depth=o.z;
- if(id==1){
- float wing=abs(xy.x);
- depth*=1.-wing*(.19+.13*sin(.47*t));
- xy.y+=wing*.083*sin(.47*t);
+ vec2 xy=(q-.5)*vec2(Y.w,Z.w);
+ vec3 dir;
+ if(id>=4&&id<=6){
+ float lat=id==5?-.71:id==6?.87:.62-.6*(Z.w-.24)/.64;
+ float a=xy.x,b=xy.y+lat;
+ dir=vec3(sin(a)*cos(b),sin(b),cos(a)*cos(b));
+ dir.yz=rot(lat)*dir.yz;
+ }else{
+ float r=max(length(xy),.00001);
+ dir=vec3(xy*sin(r)/r,cos(r));
  }
- if(id==3)depth*=1.+xy.y*1.58;
- if(id==6)xy.y+=.008*sin(41.*xy.x+t*1.7);
- if(id==10)xy.x+=.018*sin(.65*t+s.w)*(1.-q.y);
-  float a=xy.x,b=xy.y;
- float relief=max(0.,1.-4.*dot(q-.5,q-.5));
- depth*=1.-(id==5?.13:.022)*relief;
- vec3 p=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b));
- p.xy=rot(o.w)*p.xy;
- p.yz=rot(o.y)*p.yz;
- p.xz=rot(o.x)*p.xz;
- project(p*depth);
- vec2 uv=vec2(q.x,1.-q.y);
- st=(vec2(id%4,id/4)+mix(vec2(.003),vec2(.997),uv))*.25;
- float glint=pow(.5+.5*sin(p.x*7.+p.y*4.+p.z*6.+t*.42),4.);
- tint=vec3(.93,.95,1.)+glint*vec3(.21,.158,.074);
- opacity=motion.x;
- }`,`in vec2 st;in vec3 tint;in float opacity;out vec4 color;
+ vec3 p=mat3(X.xyz,Y.xyz,Z.xyz)*dir;
+ project(p*X.w);
+ q0=vec2(q.x,1.-q.y);
+ if(id<4)st=(vec2(id%2,id/2)+mix(vec2(.003),vec2(.997),q0))*.5;
+ else if(id<7)st=vec2(s.z+s.w*q0.x,(float(id-4)+q0.y)/3.);
+ else st=vec2((float(id-7)+q0.x)*.5,q0.y);
+ opacity=s.y;
+ power=.5+.5*sin(dot(p,vec3(4.,8.,5.))-1.6*t+float(id));
+ }`,`in vec2 st,q0;flat in int id;in float opacity,power;out vec4 color;
  void main(){
- vec4 pigment=texture(icons,st);
- if(pigment.a*opacity<.012)discard;
- color=vec4(pigment.rgb*tint*fade(),pigment.a)*opacity;
+ vec4 v=id<4?texture(icons,st):id<7?texture(scripture,st):texture(flux,st);
+ float r=length(q0-.5);
+ float mask=opacity;
+ if(id>=7){
+ mask*=1.-smoothstep(.425,.498,r);
+ v.rgb*=id==7?vec3(.58,.93,1.28):vec3(1.,.83,.56);
+ }
+ if(id==0||id==1)mask*=smoothstep(.0,.069,q0.y);
+ if(id==4)mask*=smoothstep(0.,.16,q0.y)*(1.-smoothstep(.81,1.,q0.y));
+ vec3 radiance=vec3(0.);
+ if(id==2||id==0){
+ float f=length(q0-vec2(.5,.45));
+ radiance=vec3(1.,.47,.12)*(.24+.27*power)*exp(-9.*f);
+ }
+ if(id==4)radiance+=vec3(.03,.25,.4)*(.2+power)*exp(-abs(q0.y-.44)*8.);
+ if(v.a*mask<.008&&length(radiance)*mask<.007)discard;
+ float shine=.83+.24*power+.62*pow(power,9.)+weather*.21;
+ if(id==5||id==6)shine*=.69;
+ color=vec4((v.rgb*shine+radiance)*mask*fade(),v.a*mask);
  }`)
   // Loose leaves of the book, folded around their central spine.
  const leaves=program(project+`out vec2 st;out float shade;flat out float n;
@@ -160,7 +169,7 @@ function theatre(canvas,images){
  return id
  }
  images.forEach((v,i)=>tex(i,v))
- const fb=gl.createFramebuffer(),depth=gl.createRenderbuffer(),frame=tex(2),world=procession()
+ const fb=gl.createFramebuffer(),depth=gl.createRenderbuffer(),frame=tex(4),world=procession()
  function size(scale){
  let w=canvas.width=2*Math.round(canvas.clientWidth*scale/2),h=canvas.height=Math.round(canvas.clientHeight*scale)
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
@@ -170,7 +179,7 @@ function theatre(canvas,images){
  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth)
  }
  function draw(t,basis,dual){
- const {data,weather}=world(t)
+ const {data,weather,close}=world(t)
  let w=canvas.width,h=canvas.height,xw=dual?w/2:w
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.clear(gl.DEPTH_BUFFER_BIT)
  for(let i=0;i<(dual?2:1);i++){
@@ -183,14 +192,14 @@ function theatre(canvas,images){
  gl.enable(gl.DEPTH_TEST)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
  use(paint);gl.uniform4fv(paint.u['layers[0]'],data)
- gl.drawArraysInstanced(gl.TRIANGLES,0,16*10*6,data.length/12)
+ gl.drawArraysInstanced(gl.TRIANGLES,0,16*10*6,data.length/16)
  gl.disable(gl.BLEND)
- use(leaves);gl.drawArraysInstanced(gl.TRIANGLES,0,12,62)
+ use(leaves);gl.drawArraysInstanced(gl.TRIANGLES,0,12,32)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false)
- use(dust);gl.drawArrays(gl.POINTS,0,1430);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
+ use(dust);gl.drawArrays(gl.POINTS,0,2200);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.useProgram(lens.p);gl.uniform1i(lens.u.dual,dual?1:0);gl.drawArrays(gl.TRIANGLES,0,3)
- return weather
+ return {weather,close}
  }
  return {draw,size}
 }
