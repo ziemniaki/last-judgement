@@ -1,17 +1,25 @@
 // CPU path for browsers without WebGL. Interpolate directions in small tiles.
 function lantern(canvas,images){
  // Feather the circular effects before drawing them onto tangent planes.
- const src=images[3],veil=document.createElement('canvas'),vctx=veil.getContext('2d')
- veil.width=src.width;veil.height=src.height;vctx.drawImage(src,0,0)
- vctx.globalCompositeOperation='destination-in'
- for(let i=0;i<2;i++){
-  const r=src.width/4,x=r*(1+2*i)
-  const g=vctx.createRadialGradient(x,r,r*.83,x,r,r)
-  g.addColorStop(0,'white');g.addColorStop(1,'transparent')
-  vctx.fillStyle=g;vctx.fillRect(2*r*i,0,2*r,src.height)
+ function maskSheet(index,rows,start){
+  const src=images[index],veil=document.createElement('canvas'),vctx=veil.getContext('2d')
+  veil.width=src.width;veil.height=src.height;vctx.drawImage(src,0,0)
+  const r=src.width/4
+  for(let i=0;i<rows*2;i++){
+   const x=r*(1+2*(i%2)),y=r*(1+2*Math.floor(i/2))
+   vctx.save()
+   vctx.beginPath();vctx.rect(x-r,y-r,2*r,2*r);vctx.clip()
+   vctx.globalCompositeOperation='destination-in'
+   const g=vctx.createRadialGradient(x,y,r*start,x,y,r)
+   g.addColorStop(0,'white');g.addColorStop(1,'transparent')
+   vctx.fillStyle=g;vctx.fillRect(x-r,y-r,2*r,2*r)
+   vctx.restore()
+  }
+  images[index]=veil
  }
- images[3]=veil
- const world=procession(),c=canvas.getContext('2d',{alpha:false}),sheet=document.createElement('canvas'),s=sheet.getContext('2d')
+ maskSheet(3,1,.84)
+ maskSheet(1,2,.87)
+  const world=procession(),c=canvas.getContext('2d',{alpha:false}),sheet=document.createElement('canvas'),s=sheet.getContext('2d')
  const pixels=new Uint32Array(images[0].getContext('2d').getImageData(0,0,2048,1024).data.buffer)
  let buf,out,w,h
   function size(scale){

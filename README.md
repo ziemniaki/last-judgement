@@ -1,6 +1,6 @@
 # The Last Judgement · Dies Irae IV · The Nine Spheres
 
-[Enter the work](https://ziemniaki.github.io/last-judgement/?v=7)
+[Enter the work](https://ziemniaki.github.io/last-judgement/?v=8)
 
 A perpetual oratorio for a single witness. The point of judgement has moved inside the instrument. A winged eye, a seal and two circles of light briefly agree, then each follows its own axis. The writing comes close enough to eclipse the stars.
 

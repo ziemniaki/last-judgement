@@ -93,7 +93,7 @@ function theatre(canvas,images){
  mask*=1.-smoothstep(.425,.498,r);
  v.rgb*=id==7?vec3(.58,.93,1.28):vec3(1.,.83,.56);
  }
- if(id==0||id==1)mask*=smoothstep(.0,.069,q0.y);
+ if(id==0||id==1)mask*=1.-smoothstep(.435,.499,r);
  if(id==4)mask*=smoothstep(0.,.16,q0.y)*(1.-smoothstep(.81,1.,q0.y));
  vec3 radiance=vec3(0.);
  if(id==2||id==0){
