@@ -1,25 +1,49 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090808"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>The Last Judgement · Dies Irae</title>
-<link rel="preload" href="throne.webp" as="image"><link rel="preload" href="witness.webp" as="image">
+<meta name="theme-color" content="#04090f"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>The Last Judgement · Dies Irae III</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#ffefd6;background:#090808;font:16px Georgia,serif}canvas,main{position:fixed;inset:0;width:100%;height:100%;touch-action:none}main{overflow:auto;background:linear-gradient(90deg,#090809 1%,#0a0808ef 24%,#10090955 55%,transparent 80%),linear-gradient(0deg,#090708 0%,transparent 23%,transparent 77%,#070609cc),url(witness.webp) 13% 34%/cover}
-main:before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 70% 41%,transparent 28%,#08050666);pointer-events:none}
-article{min-height:100%;padding:max(4vh,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-left)) max(4vh,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between;position:relative}
-header,footer,button,span{display:flex;align-items:center;gap:14px}header,footer,button,small{font:500 11px/1.5 Arial,sans-serif;letter-spacing:.23em;text-transform:uppercase}header,footer{justify-content:space-between;color:#efc998}
-i{display:block;width:60px;height:1px;background:currentColor}section{padding:5vh 0}h1{font-size:min(8.7vw,15vh);letter-spacing:-.06em;font-weight:400;line-height:.91;margin:0 0 .32em;text-shadow:0 3px 30px #120604}em{margin-right:.09em;font-weight:400;font-size:.81em}
-p{color:#edddd1;font-size:clamp(16px,1.4vw,23px);line-height:1.55;margin:0 0 1.7em}button{background:#ffdfaa;color:#21140d;border:0;padding:17px 26px;cursor:pointer;font-weight:600;letter-spacing:.18em;transition:.3s}button:hover{background:#fff3dc}button:disabled{opacity:.68}small{display:block;letter-spacing:.05em;text-transform:none;font-size:13px;margin-top:16px;color:#ebd6bc;max-width:380px}svg{width:26px;height:23px;fill:none;stroke:currentColor;stroke-width:1.4}header svg{width:44px;height:44px}footer{font-size:10px}b{font:italic 20px Georgia;letter-spacing:0;text-transform:none}
-@media(min-aspect-ratio:3/2){main{background-size:cover,cover,135% auto;background-position:center,center,0% 12%}}
-@media(max-aspect-ratio:1/1){main{background:linear-gradient(#07060666,transparent 23%,#08060777 40%,#090708 66%),url(witness.webp) center top/auto 78% no-repeat,#090708}article{padding:3vh 7vw 5vh}section{margin-top:auto}h1{font-size:min(16.2vw,11vh)}header,footer{font-size:9px}i{width:24px}button{justify-content:center;width:100%}small{text-align:center}p{margin-bottom:20px}header svg{width:34px}}
-@media(max-height:500px) and (orientation:landscape){article{padding:4vh max(7vw,env(safe-area-inset-left))}footer{display:none}header svg{height:28px;width:28px}section{padding:2vh 0;margin:auto 0}h1{font-size:14vh}p{font-size:15px;margin-bottom:3vh}button{padding:10px 20px}small{margin-top:8px;font-size:12px;max-width:55vw}}
+*{box-sizing:border-box}
+body{margin:0;color:#f6f1dc;background:#04090f;font-family:Georgia,serif;overflow:hidden}
+canvas,main{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.cover canvas{transform:translateX(20%)}
+main{overflow:auto;background:linear-gradient(90deg,#04090f 20%,#04090fe8 30%,#04090f00 57%),linear-gradient(0deg,#04090ff0,transparent 23%,transparent 80%,#04090fa6)}
+article{min-height:100%;padding:max(4vh,env(safe-area-inset-top)) max(5.5vw,env(safe-area-inset-left)) max(4vh,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between}
+header,footer,button,span{display:flex;align-items:center;gap:14px}
+header,footer,button,.eyebrow{font:500 11px/1.5 'Courier New',monospace;letter-spacing:.19em;text-transform:uppercase}
+header,footer{justify-content:space-between;color:#c5d6d3}
+.eyebrow{color:#ff7356;margin-bottom:3vh;gap:13px}
+.eyebrow:before{content:'';height:1px;width:34px;background:currentColor}
+section{padding:4vh 0}
+h1{font-size:min(7.85vw,14vh);letter-spacing:-.061em;font-weight:400;line-height:.94;margin:0 0 .47em}
+em{font-weight:400;font-size:.86em;margin-right:.06em}
+button{color:#090c0e;background:#f6f0d7;border:0;padding:16px 21px;cursor:pointer;font-weight:700;letter-spacing:.15em;transition:.3s}
+button:hover{background:#ff8268}button:disabled{opacity:.7}
+small{display:block;font:13px/1.5 Arial,sans-serif;margin-top:14px;color:#c0cccf;max-width:38vw}
+svg{width:26px;height:23px;fill:none;stroke:currentColor;stroke-width:1.45}
+header svg{width:38px;height:38px}footer{font-size:10px}i{height:1px;background:#a0b7bd55;flex:1}
+@media(max-aspect-ratio:1/1){
+.cover canvas{height:57%;transform:none}
+main{background:linear-gradient(#04090fc2,transparent 16%,transparent 31%,#04090f 56%)}
+article{padding:2vh 6vw max(3vh,env(safe-area-inset-bottom))}
+section{margin-top:auto;padding:2vh 0 3vh}h1{font-size:min(15.7vw,9.3vh);margin-bottom:3vh}
+.eyebrow{margin-bottom:1.7vh}header,footer,.eyebrow{font-size:9px}
+header svg{width:30px}button{justify-content:center;width:100%}small{text-align:center;max-width:none;margin-top:9px}
+}
+@media(max-height:500px) and (orientation:landscape){
+article{padding:4vh max(7vw,env(safe-area-inset-left))}
+footer{display:none}header svg{height:25px;width:25px}
+section{padding:2vh 0;margin:auto 0}h1{font-size:13vh}
+button{padding:10px 20px}small{margin-top:8px;font-size:12px;max-width:44vw}
+}
 </style></head>
-<body><canvas></canvas><main><article>
-<header><span><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15"/><path d="M24 0v48M0 24h48M8 8l32 32M8 40L40 8"/><path fill="#130d09" d="M4 24Q24 4 44 24Q24 44 4 24Z"/><circle fill="currentColor" cx="24" cy="24" r="6"/></svg>Dies Irae</span><span>360° <i></i> Perpetual</span></header>
-<section><h1><em>The</em> Last<br>Judgement</h1><p>An endless oratorio for a single witness.</p>
+<body class="cover"><canvas></canvas><main><article>
+<header><span><svg viewBox="0 0 48 48"><path d="M24 0v48M7 10L24 24 41 10M1 22L24 32 47 22M14 37L24 32 34 37"/><circle cx="24" cy="21" r="13"/><path fill="#ff5436" stroke="none" d="M24 6L28 21 24 38 20 21Z"/></svg>Dies Irae &nbsp; / &nbsp; III</span><span>360° &nbsp; ∞</span></header>
+<section><span class="eyebrow">A perpetual oratorio</span>
+<h1><em>The</em> Last<br>Judgement</h1>
 <button disabled><svg viewBox="0 0 28 22"><path d="M2 4H26V18H18L14 14L10 18H2Z"/><circle cx="8" cy="10" r="3"/><circle cx="20" cy="10" r="3"/></svg><strong>Preparing</strong></button>
 <small role="status"></small></section>
-<footer><span>Headphones recommended</span><b>✧</b><span>Cardboard VR</span></footer>
+<footer>Headphones recommended<i></i>Cardboard VR</footer>
 </article></main>
-<script src="orbits.js?v=4"></script><script src="score.js?v=4"></script><script src="fallback.js?v=4"></script><script src="vision.js?v=4"></script><script src="ritual.js?v=4"></script></body></html>
+<script src="plates.js?v=5"></script><script src="air.js?v=5"></script><script src="orbits.js?v=5"></script><script src="score.js?v=5"></script><script src="fallback.js?v=5"></script><script src="vision.js?v=5"></script><script src="ritual.js?v=5"></script></body></html>

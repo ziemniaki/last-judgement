@@ -13,7 +13,7 @@ function sensor({alpha,beta,gamma}){
  const angle=window.orientation??screen.orientation?.angle??90
  pose=[X(-Math.PI/2),Z((alpha||0)*rad),X(beta*rad),Y(gamma*rad),Z(-angle*rad)].reduce(multiply)
 }
-let yaw=0,pitch=.21,last
+let yaw=0,pitch=.114,last
 canvas.onpointerdown=e=>{last=e;canvas.setPointerCapture(e.pointerId)}
 canvas.onpointerup=canvas.onpointercancel=()=>last=null
 canvas.onpointermove=e=>{
@@ -50,7 +50,7 @@ button.onclick=async()=>{
  }catch(e){
  started=false;vr=false;ready();note.textContent=e.message+' Reload in Safari to retry VR, or enter and drag.';return
  }
- wake();resize();main.hidden=true;main.style.display='none'
+ wake();document.body.classList.remove('cover');resize();main.hidden=true;main.style.display='none'
  let start=ctx.currentTime+(vr?8:.4),pan=score(ctx,start),previous=0,count=0,slow=0
  document.onvisibilitychange=()=>{
  if(document.hidden)ctx.suspend()
@@ -63,7 +63,7 @@ button.onclick=async()=>{
  if(vr){
  if((heading==null||t< -2)&&Math.abs(pose[7])<.94)heading=Math.atan2(-pose[6],pose[8])
  basis=multiply(Y(heading||0),pose)
- }else basis=multiply(Y(yaw+(manual?0:.32*S(.056*t))),X(pitch))
+ }else basis=multiply(Y(yaw+(manual?0:.072*S(.049*t))),X(pitch))
  const weather=renderer.draw(t,basis,vr)
  if(count%4===0)pan(basis,weather)
  if(now-previous>22)slow++
@@ -81,6 +81,10 @@ button.onclick=async()=>{
  }
  requestAnimationFrame(frame)
 }
-Promise.all(['throne','witness','choir','garden','arcade'].map(async name=>{
- let img=new Image();img.src=name+'.webp';await img.decode();return img
-})).then(images=>{renderer=theatre(canvas,images);ready()}).catch(e=>{label.textContent='Unable to load';note.textContent=e.message;console.error(e)})
+function cover(){
+ if(!renderer||started)return
+ renderer.size(Math.min(1.7,Math.sqrt(1500000/(innerWidth*innerHeight))))
+ renderer.draw(3,X(.15),false)
+}
+addEventListener('resize',cover)
+materials().then(images=>{renderer=theatre(canvas,images);cover();ready()}).catch(e=>{label.textContent='Unable to load';note.textContent=e.message;console.error(e)})

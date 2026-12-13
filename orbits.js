@@ -1,53 +1,64 @@
-// The same world is sampled once per frame for both eyes. Angles in radians.
+// A stable horizon and four stations. The peripheral registers rotate past them.
 function procession(random=Math.random){
- const tau=2*Math.PI,parts=[],sin=Math.sin,cos=Math.cos
- // atlas index, distance, longitude, latitude, angular width, velocity, roll
- function add(id,r,a,h,w,speed,roll=0,flip=1){
-  parts.push({id,r,a,h,w,speed:speed*(.81+.38*random()),roll,flip,
-   seed:random()*tau,drift:.79+.43*random(),rate:.036+random()*.075})
+ const tau=2*Math.PI,pi=Math.PI,parts=[],sin=Math.sin,cos=Math.cos
+ function add(id,r,a,h,w,height=w,roll=0,rate=0,alpha=1,bob=0,spin=0){
+  parts.push({id,r,a,h,w,height,roll,rate,alpha,bob,spin,seed:random()*tau})
  }
- // The outer choir is on the other side of the aqueduct.
- add(0,16,-.52,.34,.72,.020)
- add(3,14,.62,.44,.61,-.015)
- add(1,13,2.52,.72,.83,.021)
- add(2,12,-2.14,-.12,.78,-.017)
- add(8,9.3,.04,.05,2.84,-.012)
- add(8,10.6,3.21,-.37,2.53,-.012,.23,-1)
- add(7,7.3,1.34,.04,1.05,-.032,-.21)
- add(7,8.2,-1.65,-.79,1.23,.024,.29,-1)
- add(2,5.6,-.81,-.24,.65,.028,-.2)
- add(3,5.9,2.92,-.55,.61,.034,.34)
- add(0,6.1,-2.7,.58,.49,-.035,-.26,-1)
- add(1,4.7,1.4,1.29,.87,-.019,.6)
- add(6,2.8,.52,-.43,.93,.018,-.53)
- add(6,3.1,-1.23,.58,.73,.02,2.29,-1)
- add(6,2.5,2.42,-.19,.97,.019,.78)
- add(6,2.9,-2.65,-1.02,.76,.019,-.45)
- for(let i=0;i<13;i++){
-  const sign=i%3===0?-1:1
-  add(4,3.4+random()*3.4,i*2.4+.42,.84*sin(i*7.3)-.1,.19+random()*.28,-sign*(.045+random()*.04),.32*sin(i),sign)
+ // The summons
+ add(0,36,0,.275,1.21)
+ add(4,24,0,.275,.99,.99,0,0,.78,0,.025)
+ add(1,9,0,.233,1.06,.83)
+ add(2,7.8,0,.204,.486,.554)
+ add(3,10,0,-.389,.74,.69)
+ // The division
+ add(9,15,pi,.145,1.02,.92)
+ add(3,9,pi,-.536,.52,.744)
+ add(15,27,pi,.48,.93)
+ // The orchard
+ add(8,28,-pi/2,.346,.54,.54,-.27)
+ add(7,12,-pi/2,-.028,1.01,.54)
+ add(7,18,-2.16,-.075,.45,.34)
+ add(13,8,-1.47,.212,.56,.27,-.23,-.032,.92,.063)
+ // The archive
+ add(11,10,pi/2,.195,.914,.914,0,0,.94,.03,-.046)
+ add(8,22,pi/2+.24,.29,.26,.26,2)
+ // Two opposed vaults
+ add(12,5,0,pi/2,1.05,1.05,0,0,1,0,.041)
+ add(4,8,0,pi/2,1.54,1.54,0,0,.8,0,-.017)
+ add(15,8,0,-pi/2,1.11)
+ add(4,4,0,-pi/2,1.36,1.36,0,0,.68,0,.027)
+ // Pinions. A common clock maintains the pitch ratios even in a changing current.
+ for(let i=0;i<12;i++){
+  const a=tau*(i+.5)/12
+  add(5,4.9,a,.894,.33,.655,0,.018,.96)
+  add(5,3.8,a,-.962,.289,.54,pi,-.018,.8)
  }
- for(let i=0;i<22;i++)add(5,1.65+random()*2.9,i*2.4-.26,1.25*sin(i*1.72)+.16,.065+random()*.14,(i%2?1:-1)*(.055+random()*.075),random()*1.8-.9)
- parts.sort((a,b)=>b.r-a.r)
+ for(let i=0;i<6;i++)add(14,6.6,i*tau/6,.662,.824,.24,0,-.036,.67)
+ for(let i=0;i<4;i++){
+  add(6,5.3,.66+i*pi/2,-.147,.39,.39,0,.027,.83,.018)
+  add(10,2.38,i*pi/2+.6,.53,.082,.66,0,-.0135,.8,.034)
+ }
+ parts.sort((p,q)=>q.r-p.r)
  const data=new Float32Array(parts.length*12)
- let next=0,from=0,to=random(),wind=0,last=0,span=1
+ let next=0,from=.48,to=.48,wind=0,last=0,span=1
  return function sample(time){
-  const t=Math.max(0,time),dt=Math.min(.1,Math.max(0,t-last));last=t
-  if(t>=next){span=12+random()*27;next=t+span;from=to;to=random()}
+  const t=Math.max(0,time),dt=Math.max(0,t-last);last=t
+  if(t>=next){span=15+random()*30;next=t+span;from=to;to=random()}
   const f=(t-next+span)/span,weather=from+(to-from)*f*f*(3-2*f)
-  wind+=dt*(weather-.5)
+  wind+=dt*(.66+.77*weather)
   let k=0
   for(const p of parts){
-   const {id,r,a,h,w,speed,roll,flip,seed,drift,rate}=p
-   const phase=rate*t+seed,moth=id===5,arch=id===8,fish=id===4
-   const longitude=a+speed*(t+.87*wind)+(moth?.13:.041)*sin(phase*1.7)
-   const latitude=h+(arch?.045:moth?.23:.12)*sin(phase)+(fish?.064:.023)*cos(3.2*phase)
-   const distance=r*(1+(arch?.02:.083)*sin(phase*1.27))
-   const bank=roll+(arch?.038:moth?.42:.155)*cos(phase*1.47)
-   data[k++]=longitude;data[k++]=latitude;data[k++]=distance;data[k++]=bank
-   data[k++]=w*flip;data[k++]=w*(arch?.51:id>=4?.666:1);data[k++]=id;data[k++]=seed
-   data[k++]=moth?.5+.48*sin(t*drift*10+seed):0
-   data[k++]=.9+.08*cos(phase*2);data[k++]=drift;data[k++]=0
+   const {id,r,a,h,w,height,roll,rate,alpha,bob,spin,seed}=p
+   let angle=a+rate*wind,lat=h+bob*sin(t*.126+seed)
+   if(id===1||id===2)lat+=.014*sin(t*.47)
+   let opacity=alpha
+   // Leave the central stair and the gate clear as the file passes.
+   if(id===6)opacity*=Math.min(1,Math.max(0,(Math.abs(sin(angle))-.22)*5))
+   if(id===10)opacity*=Math.min(1,Math.max(0,(Math.abs(sin(angle))-.37)*6))
+   data[k++]=angle
+   data[k++]=lat;data[k++]=r;data[k++]=roll+spin*wind
+   data[k++]=w;data[k++]=height;data[k++]=id;data[k++]=seed
+   data[k++]=opacity;data[k++]=0;data[k++]=0;data[k++]=0
   }
   return {data,weather}
  }
