@@ -1,13 +1,15 @@
-# The Last Judgement · Dies Irae VI · Cor Mundi · Seraphim
+# The Last Judgement · Dies Irae VII · Cor Mundi · The Surveyors
 
-[Enter the work](https://ziemniaki.github.io/last-judgement/?v=10)
+[Enter the work](https://ziemniaki.github.io/last-judgement/?v=11)
 
 A perpetual oratorio for a single witness. A vein of light passes under the teeth of a brass wheel. Follow it around your head and it passes over them. A second, smaller pulse follows the first. The instrument is alive.
 
-## Seraphim
-Ten flights of twelve six-winged workers orbit the instrument. Two carry on circling while the others gather. A work site follows the moving centreline of a strand. The workers align with their neighbours, keep their distance and converge on a hexagonal pattern in the tangent plane of the site. Their steps accelerate until the joint gives way. The next site, the time spent there and the paths of the fragments vary from one passage to another.
+## The Surveyors
+Ten crews of twelve traverse an invisible cubic lattice. Their routes change one coordinate at a time. Crews survey the bands, box in a moving target, probe the weave and approach the witness in small inspection parties. Individual workers transfer between crews. At overload the formation breaks apart and two fragmented shock fronts travel out from the joint.
 
-Each flight has a head-relative motor voice. The nearest worker controls its speed, pitch bend and level. Weld events trigger short bursts of frequency modulation and gated noise. During overload, a falling bass transient and a cloud of cuts excite two damped delays feeding the same stereo reverberation as the choir. The GPU draws all workers and both broken shock fronts in one additional draw per eye. The software fallback simplifies the wings and trails.
+The drones have opaque faceted hulls, paired engine pods and red optics. Both eyes see the same meshes from different positions. The renderer culls distant offscreen bodies and draws the visible instances in a single batch per eye. A second pass draws emissive lights, beams, trails and shock fronts. The software fallback uses simpler solid bodies.
+
+A close inspection sounds a pair of short calls. Each crew has a head-relative motor voice controlled by its nearest member. The fast cuts give way to a swelling chord before a rupture. At entry the instrument generates a stereo recording of a modelled plate with sixteen modes, excited by a field of small fractures. An eight-line feedback network creates a long, frequency-dependent decay. Each rupture layers two tunings of this sound with scattered cuts and a twelve-voice response on the current harmony. The next crew can arrive while the previous chord is still sounding.
 
 ## Cardboard
 Open in Safari over HTTPS. Hide the toolbar or launch from the Home Screen for more display space. Unlock rotation. Use headphones at a comfortable volume. Sit facing forward, turn the phone sideways, tap Enter Cardboard and grant motion access. Place the phone in the viewer during the eight-second lead-in. Face forward until the sound begins. There are no further controls. Switch away to pause or close the tab to end.

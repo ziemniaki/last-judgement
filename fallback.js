@@ -91,29 +91,15 @@ function lantern(canvas,images){
  let k=j%9?1:q[2]*.074
  c.fillStyle=j%5?'#b8e4ed99':'#ffd89cbb';c.fillRect(q[0],q[1],k,k*(1.3*Math.sin(j+t)))
  }
- c.save();c.globalCompositeOperation='lighter'
- const target=project(...choir.site)
- for(const bird of choir.flock){
-  const {x,y,z,vx,vy,vz,size,phase,rank,flash}=bird
-  const p=project(x,y,z),trail=project(x-vx*.055,y-vy*.055,z-vz*.055)
-  if(!p||p[0]<-70||p[0]>w+70||p[1]<-70||p[1]>h+70)continue
-  const r=Math.max(1,p[2]*size*(1+.046*(bird.dist||0)))
-  c.strokeStyle=choir.blast>.15||rank<.22?'#ff9249':'#58ebff'
-  c.lineWidth=1;c.globalAlpha=.48
-  c.beginPath();c.moveTo(p[0],p[1])
-  if(flash>.48&&target&&choir.blast<.002)c.lineTo(target[0],target[1])
-  else if(trail)c.lineTo(trail[0],trail[1])
-  c.stroke();c.save();c.translate(p[0],p[1]);c.rotate(.6*Math.sin(phase*.23))
-  c.globalAlpha=.97;c.lineWidth=Math.max(1,r*.115)
-  c.beginPath()
-  for(let n=0;n<3;n++)for(let side of [-1,1]){
-   c.moveTo(0,0);c.lineTo(side*r*(1.34-.2*n),r*(.55*n-.56-.36*Math.sin(phase-n*.71)))
+ for(const f of choir.flock.slice().sort((a,b)=>b.dist-a.dist))surveyor(c,project,f,t,choir.blast)
+ if(choir.blast>.012){
+  const [X,Y,Z]=choir.site,L=Math.hypot(X,Y,Z),k=Math.hypot(X,Z)||1
+  for(const f of choir.flock){
+   const j=f.rank*6.283,r=L*(.04+.72*(1-choir.blast**.62))
+   const a=r*Math.cos(j),b=r*Math.sin(j),p=project(X-a*Z/k-b*X*Y/(k*L),Y+b*k/L,Z+a*X/k-b*Z*Y/(k*L))
+   if(p){c.fillStyle='#ff6938';c.fillRect(p[0],p[1],5,1.3)}
   }
-  c.stroke();c.strokeStyle='#ffefa6';c.beginPath();c.ellipse(0,-r*.54,r*.27,r*.12,0,0,Math.PI*2);c.stroke()
-  c.fillStyle='#fffeed';c.fillRect(-r*.11,-r*.32,Math.max(1,r*.22),r*.92)
-  c.restore()
  }
- c.restore()
  wash('#ffcb86',.021*light);wash('#000',1-ramp(-3,2));c.restore()
  }
  return {weather,close,choir}

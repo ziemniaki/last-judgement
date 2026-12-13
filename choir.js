@@ -7,123 +7,176 @@ function mooring(data,index,a){
  return [0,1,2].map(i=>r*(x*data[j+i]+y*data[j+i+4]+z*data[j+i+8]))
 }
 function murmuration(rand=Math.random){
- const {sin,cos,sqrt,PI,exp}=Math,tau=2*PI
- const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x))
- const count=120,stream=new Float32Array(count*16)
- const pods=Array.from({length:10},(_,i)=>({a:i*2.4,h:rand()*1.7-.85,rate:(i%2?-1:1)*(.26+rand()*.54),radius:i%4===0?1.32:3+rand()*9,phase:rand()*tau}))
- const flock=Array.from({length:count},(_,i)=>{
-  const p=pods[i%10],a=p.a+rand()*.42
-  return {x:p.radius*sin(a),y:p.radius*p.h,z:-p.radius*cos(a),vx:0,vy:0,vz:0,
-   size:.062+rand()*.044,phase:rand()*tau,wait:rand()*.5,join:rand()*.53,
-   flash:0,dx:0,dy:0,dz:0,rank:rand(),speed:.73+rand()*.6}
+ const {sin,cos,PI,abs,hypot}=Math,tau=2*PI
+ const grid=.21,snap=x=>grid*Math.round(x/grid)
+ const origin=[0,0,0],axes=['x','y','z']
+ const teams=Array.from({length:10},(_,i)=>({
+  a:i*2.4,ring:11+i%9,mode:i===0?'scan':'survey',until:i===0?8:3+rand()*6,
+  anchor:i===0?[0,0,-1.47]:null,step:0,next:0,turn:i%2?1:-1
+ }))
+ const flock=Array.from({length:120},(_,i)=>{
+  const team=i%10,slot=Math.floor(i/10),a=teams[team].a
+  const r=team===0?3.2:4+rand()*6
+  const x=snap(r*sin(a)+(slot%4-1.5)*.51),y=snap((team%3-1)*1.3+(Math.floor(slot/4)-1)*.63),z=snap(-r*cos(a))
+  return {x,y,z,team,slot,trail:[x,y,z],vx:0,vy:0,vz:0,size:.088+rand()*.035,
+   yaw:-a,pitch:0,rank:rand(),speed:.74+rand()*.58,dist:hypot(x,y,z),radial:0,speedNow:0,
+   axis:-1,until:rand()*.55,flash:0,aim:origin,pulse:rand(),dest:null,route:0}
  })
- const s={stream,flock,site:[0,0,-5],events:[],heat:0,blast:0,serial:0}
- let now=0,begin=0,span=13+rand()*4,ring=16,angle=-.24,release=-50,rest=0
- function step(data,dt){
+ const stream=new Float32Array(flock.length*24)
+ const s={stream,flock,site:[0,0,-5],events:[],heat:0,blast:0,serial:0,teams,swaps:0}
+ let now=0,begin=0,span=14+rand()*3,ring=16,angle=-.24,release=-50,rest=0,change=4
+ const corners=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]]
+ function assign(p,i,working,progress){
+  if(working&&i>=3&&progress>(i-3)*.075){
+   p.mode='repair';p.anchor=s.site
+  }else if(p.mode==='repair'||now>p.until||!p.anchor){
+   p.mode=i<3&&p.mode!=='scan'&&rand()<.52?'scan':rand()<.48?'probe':'survey'
+   p.ring=9+Math.floor(rand()*11);p.a+=1+rand()*3
+   p.until=now+5+rand()*6
+   p.anchor=p.mode==='scan'?[snap(sin(p.a)*1.68),snap(.42*sin(p.a*3)),snap(-cos(p.a)*1.68)]:mooring(dataNow,p.ring,p.a)
+   p.next=now
+  }
+  if(p.mode==='probe')p.anchor=mooring(dataNow,p.ring,p.a)
+  if(now>p.next){
+   p.step=(p.step+p.turn+8)%8
+   p.next=now+(p.mode==='scan'?1.65:p.mode==='survey'?.86:.64)+.25*rand()
+   if(p.mode==='survey'){
+    p.a+=p.turn*.32
+    p.anchor=mooring(dataNow,p.ring,p.a)
+   }
+  }
+ }
+ function dispatch(f,p){
+  const [x,y,z]=p.anchor,j=f.slot
+  let a=j%4-1.5,b=Math.floor(j/4)-1,c=0
+  if(p.mode==='scan'){
+   // Three instruments close in. Their escorts hold a wider perimeter.
+   const k=j<3?1:1.9
+   a=(j<3?j-1:a*1.6)+.5*corners[p.step][0]
+   b=j<3?.43*corners[p.step][1]:b*1.7
+   f.dest=[k*x+.55*a*cos(p.a),k*y+.58*b,k*z+.55*a*sin(p.a)].map(snap)
+   f.aim=origin
+  }else{
+   const [u,v]=corners[(p.step+Math.floor(j/4)*2)%8]
+   const width=Math.min(2.1,.64+hypot(x,y,z)*.09)
+   if(p.mode==='repair'){
+    a=(Math.floor(rand()*7)-3)*.43;b=(Math.floor(rand()*7)-3)*.43;c=(Math.floor(rand()*5)-2)*.43
+   }else{
+    a=.34*a+1.24*u;b=.39*b+1.24*v;c=.28*(j%3-1)
+   }
+   const offsets=[[a,b,c],[c,a,b],[b,c,a]][f.team%3]
+   f.dest=offsets.map((o,k)=>snap(p.anchor[k]+width*o))
+   f.aim=p.anchor
+  }
+  if(Math.max(...f.dest.map(abs))<1.26)f.dest[2]=f.dest[2]<0?-1.47:1.47
+  f.route=Math.floor(rand()*3)
+ }
+ function fly(f,p,dt){
+  if(f.axis<0&&now>=f.until){
+   if(!f.dest)dispatch(f,p)
+   // Traverse one edge at a time. Never cut a corner through the viewer.
+   let best=0
+   for(let j=0;j<3;j++){
+    const k=(f.route+j)%3,x=f[axes[k]],to=f.dest[k]
+    const other=Math.max(abs(f[axes[(k+1)%3]]),abs(f[axes[(k+2)%3]]))
+    if(other<1.24&&(x*to<=0||abs(to)<1.24))continue
+    const weight=abs(to-x)*(j===0?1.38:1)
+    if(weight>best){best=weight;f.axis=k}
+   }
+   if(f.axis<0){
+    // Detour around the central exclusion cube when crossing to its opposite face.
+    if(f.dest.some((x,k)=>x!==f[axes[k]])){
+     const k=axes.findIndex(key=>abs(f[key])<1.24)
+     if(k>=0){f.dest[k]=1.47;return}
+    }
+    f.dest=null
+    f.until=now+(p.mode==='scan'?.79:p.mode==='probe'?.38:.13)*(.52+rand())*(1-.78*s.heat)
+    if(p.mode!=='survey'&&(p.mode==='scan'||hypot(f.x-p.anchor[0],f.y-p.anchor[1],f.z-p.anchor[2])<4.2)&&rand()<(p.mode==='scan'?.91:.58)){
+     f.flash=1;s.events.push(f)
+    }
+   }else{
+    f.trail=[f.x,f.y,f.z]
+    f.rate=f.speed*(p.mode==='scan'?2.2:3.6+rand()*2.9+(p.mode==='repair'?10*s.heat:0))
+   }
+  }
+  if(f.axis>=0){
+   const key=axes[f.axis],d=f.dest[f.axis]-f[key],step=f.rate*dt
+   if(abs(d)<=step){
+    f[key]=f.dest[f.axis];f.route=(f.axis+1)%3;f.axis=-1
+    f.until=now+.018*(1-s.heat)
+   }else f[key]+=Math.sign(d)*step
+  }
+ }
+ let dataNow
+ function step(dt){
   now+=dt
   if(now>begin+span&&release<begin){
-   release=now;s.serial++;rest=4+rand()*5
-
-   for(const f of flock){
-    if(f.relay)continue
-    const a=rand()*tau,b=rand()*2-1,k=(6+rand()*15)*(.6+Math.min(1,sqrt(s.site.reduce((v,x)=>v+x*x,0))/9))
-    const r=k*sqrt(1-b*b)
-    f.vx+=r*sin(a);f.vy+=k*b;f.vz+=r*cos(a);f.flash=1
+   release=now;s.serial++;rest=5+rand()*5
+   for(const f of flock)if(teams[f.team].mode==='repair'){
+    const a=rand()*tau,b=rand()*2-1,k=(7+rand()*16)*(.6+Math.min(1,hypot(...s.site)/9))
+    const r=k*Math.sqrt(1-b*b)
+    f.kick=[r*sin(a),k*b,r*cos(a)];f.flash=1;f.axis=-1;f.dest=null
    }
   }
   if(release>=begin&&now>release+rest){
-   begin=now;span=11+rand()*15
-   const choices=[9,10,11,13,14,15,16,17,18,19]
+   begin=now;span=13+rand()*15
    let next
-   do next=choices[Math.floor(rand()*choices.length)]
+   do next=9+Math.floor(rand()*11)
    while(next===ring)
-   ring=next
-   angle+=1.4+rand()*3.5
+   ring=next;angle+=1.4+rand()*3.5
   }
-  const age=now-release,work=release<begin,progress=clamp((now-begin)/span)
-  s.heat=work?progress**2:0
-  s.blast=exp(-age*3.1)
-  if(work)s.site=mooring(data,ring,angle+.095*sin(now*.83))
-  const [X,Y,Z]=s.site,L=Math.hypot(X,Y,Z),scale=Math.min(1.9,.68+.102*L)
-  // Two perpendicular tangents and an inward normal at the work site.
-  const h=Math.hypot(X,Z)||.001,ux=-Z/h,uz=X/h,vx=-uz*Y/L,vy=h/L,vz=ux*Y/L
-  const surge=s.heat,lock=work?ease((progress-.64)*4):0
-  for(let i=0;i<10;i++){
-   const p=pods[i]
-   p.a+=dt*p.rate*(1+.44*sin(now*1.41+p.phase))
-   const r=p.radius*(1+.22*sin(now*.91+p.phase))
-   p.x=r*sin(p.a);p.y=r*(p.h*.6+.46*sin(p.a*2+p.phase));p.z=-r*cos(p.a)
-   const arc=i*2.4+now*(i%2?1:-1)*.92+surge*11
-   p.u=cos(arc)*(.92+.4*sin(arc*2));p.v=sin(arc)*.79;p.w=.54*cos(p.phase+arc*2)
-   p.ax=p.ay=p.az=0
+  const age=now-release,work=release<begin,progress=Math.min(1,(now-begin)/span)
+  s.heat=work?progress**2:0;s.blast=Math.exp(-age*3.1)
+  if(work)s.site=mooring(dataNow,ring,angle+.095*sin(now*.83))
+  teams.forEach((p,i)=>assign(p,i,work,progress))
+  if(now>=change){
+   change=now+2+rand()*4
+   for(let i=0;i<4;i++){
+    const a=flock[Math.floor(rand()*120)],b=flock[Math.floor(rand()*120)]
+    if(a.team===b.team)continue
+    ;[a.team,b.team]=[b.team,a.team];[a.slot,b.slot]=[b.slot,a.slot];s.swaps++
+    for(const f of [a,b]){f.dest=null;f.axis=-1}
+   }
   }
-  for(let i=0;i<count;i++){
-   const f=flock[i],p=pods[i%10]
-   p.ax+=f.vx/12;p.ay+=f.vy/12;p.az+=f.vz/12
-  }
-  for(let i=0;i<count;i++){
-   const f=flock[i],p=pods[i%10]
-   // Relay flights keep circulating while the main body is out of sight.
-   f.relay=i%10===0||i%10===5
-   const join=work&&!f.relay?ease((progress-f.join)*4.3):0
-   f.flash*=exp(-dt*20)
-   f.wait-=dt*(1+surge*3.8)*f.speed
-   if(f.wait<=0){
-    const a=PI/3*Math.floor(rand()*6),r=.22+.47*rand()
-    f.dx=cos(a)*r;f.dy=sin(a)*r;f.dz=(Math.floor(rand()*3)-1)*.26
-    f.wait=.21+rand()*.57
-    if(join>.65&&rand()<.11+surge*.24){
-     f.flash=1
-     if(s.events.length<10)s.events.push(i)
+  for(const f of flock){
+   const p=teams[f.team],{x,y,z}=f
+   f.flash*=Math.exp(-dt*(p.mode==='scan'?3.4:15))
+   if(f.kick){
+    const k=dt*Math.exp(-age*2.6)
+    if(Math.max(abs(x+k*f.kick[0]),abs(y+k*f.kick[1]),abs(z+k*f.kick[2]))>1.24){
+     f.x+=k*f.kick[0];f.y+=k*f.kick[1];f.z+=k*f.kick[2]
     }
-   }
-   const wave=now*2.2+f.phase,spread=.14*p.radius
-   let x=p.x+spread*cos(wave),y=p.y+spread*sin(wave*1.3),z=p.z+spread*sin(wave)
-   const cell=(i%6)*PI/3+Math.floor(i/6)%2*PI/6+Math.floor(progress**5*17)*PI/3
-   const u=p.u*(1-lock)+lock*cos(cell)*(.41+.082*(i%10))+f.dx
-   const v=p.v*(1-lock)+lock*sin(cell)*(.41+.082*(i%10))+f.dy
-   const w=p.w*(1-lock)+f.dz+.38
-   x+=(X+scale*(ux*u+vx*v-X/L*w)-x)*join
-   y+=(Y+scale*(vy*v-Y/L*w)-y)*join
-   z+=(Z+scale*(uz*u+vz*v-Z/L*w)-z)*join
-   // Cohesion follows the pod. Alignment uses the preceding velocity field.
-   // Short-range separation samples neighbours within that pod.
-   let sx=0,sy=0,sz=0
-   for(let j=1;j<=5;j++){
-    const n=flock[(i+j*10)%count],a=f.x-n.x,b=f.y-n.y,c=f.z-n.z,q=a*a+b*b+c*c
-    if(q<.09){const k=(.09-q)/(q+.005);sx+=a*k;sy+=b*k;sz+=c*k}
-   }
-   const gain=(3.8+join*(2.4+surge*10))*f.speed
-   const drag=!f.relay&&age<.52?2.45:gain*1.55
-   const steer=f.relay?1:ease((age-.28)/1.1),follow=gain*gain*steer,align=2.7*(1-lock)*steer
-   const damp=1/(1+dt*(drag+align))
-   f.vx=(f.vx+dt*(follow*(x-f.x+sx*.48)+align*p.ax))*damp
-   f.vy=(f.vy+dt*(follow*(y-f.y+sy*.48)+align*p.ay))*damp
-   f.vz=(f.vz+dt*(follow*(z-f.z+sz*.48)+align*p.az))*damp
-   const old=f.dist||Math.hypot(f.x,f.y,f.z)
-   f.x+=dt*f.vx;f.y+=dt*f.vy;f.z+=dt*f.vz
-   let d=Math.hypot(f.x,f.y,f.z)
-   if(d<1.04){
-    const k=1.04/Math.max(.0001,d)
-    f.x*=k;f.y*=k;f.z*=k;d=1.04
-   }
-   f.dist=d;f.radial=(d-old)/dt
-   f.speedNow=sqrt(f.vx*f.vx+f.vy*f.vy+f.vz*f.vz)
-   f.phase+=dt*(11+f.speedNow*2+surge*23)
+    f.trail=[x-f.kick[0]*k*3,y-f.kick[1]*k*3,z-f.kick[2]*k*3]
+    if(age>1.06)f.kick=null
+   }else fly(f,p,dt)
+   f.vx=(f.x-x)/dt;f.vy=(f.y-y)/dt;f.vz=(f.z-z)/dt
+   f.speedNow=hypot(f.vx,f.vy,f.vz)
+   const d=hypot(f.x,f.y,f.z)
+   f.radial=(d-f.dist)/dt;f.dist=d
+   f.scan=p.mode==='scan'
+   f.aim=f.scan?origin:p.anchor
+   const aim=f.scan||f.flash>.04||f.speedNow<.2
+   const u=aim?f.aim[0]-f.x:f.vx,v=aim?f.aim[1]-f.y:f.vy,w=aim?f.aim[2]-f.z:f.vz
+   const turn=Math.atan2(u,w)-f.yaw,blend=1-Math.exp(-dt*12)
+   f.yaw+=blend*Math.atan2(sin(turn),cos(turn))
+   f.pitch+=blend*(Math.atan2(v,hypot(u,w))-f.pitch)
   }
  }
  return (t,data)=>{
-  s.events.length=0
+  dataNow=data;s.events.length=0
   const delta=Math.min(.25,Math.max(0,t-now))
-  if(t>now+.25){const skip=t-now-.25;now+=skip;begin+=skip;release+=skip}
+  if(t>now+.25){
+   const skip=t-now-.25
+   now+=skip;begin+=skip;release+=skip;change+=skip
+   for(const p of teams){p.until+=skip;p.next+=skip}
+   for(const f of flock)f.until+=skip
+  }
   const steps=Math.ceil(delta*60)
-  for(let k=0;k<steps;k++)step(data,delta/steps)
-  for(let i=0;i<count;i++){
-   const f=flock[i],j=i*16
-   stream[j]=f.x;stream[j+1]=f.y;stream[j+2]=f.z;stream[j+3]=f.size
-   stream[j+4]=f.vx;stream[j+5]=f.vy;stream[j+6]=f.vz;stream[j+7]=f.phase
-   stream[j+8]=f.flash;stream[j+9]=s.heat;stream[j+10]=s.blast;stream[j+11]=f.rank
-   stream[j+12]=s.site[0];stream[j+13]=s.site[1];stream[j+14]=s.site[2];stream[j+15]=i
+  for(let k=0;k<steps;k++)step(delta/steps)
+  for(let i=0;i<flock.length;i++){
+   const f=flock[i],j=i*24
+   stream.set([f.x,f.y,f.z,f.size,f.vx,f.vy,f.vz,f.yaw,f.flash,s.heat,s.blast,f.rank,
+    ...s.site,i,...f.aim,f.pitch,...f.trail,f.scan?1:0],j)
   }
   return s
  }

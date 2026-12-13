@@ -87,4 +87,9 @@ function cover(){
  renderer.draw(2,X(.12),false,true)
 }
 addEventListener('resize',cover)
-materials().then(images=>{renderer=theatre(canvas,images);cover();ready()}).catch(e=>{label.textContent='Unable to load';note.textContent=e.message;console.error(e)})
+materials().then(images=>{renderer=theatre(canvas,images);cover()
+ // Build the long decay before the audio clock or motion countdown starts.
+ if(typeof AudioBuffer==='function'){
+  try{preparedVault=cathedral({createBuffer:(numberOfChannels,length,sampleRate)=>new AudioBuffer({numberOfChannels,length,sampleRate})},Math.random)}catch{}
+ }
+ ready()}).catch(e=>{label.textContent='Unable to load';note.textContent=e.message;console.error(e)})

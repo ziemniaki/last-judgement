@@ -20,6 +20,7 @@ function score(ctx,start){
  function arc(node,ch,at,dur,attack,level){
  const env=ctx.createGain(),v=env.gain,s=start+at
  v.setValueAtTime(0,s);v.linearRampToValueAtTime(level,s+attack)
+ if(attack>1)v.linearRampToValueAtTime(level*.56,s+attack+(dur-attack)*.43)
  v.exponentialRampToValueAtTime(.00001,s+dur);v.linearRampToValueAtTime(0,s+dur+.02)
  node.connect(env);env.connect(voices[ch]);node.start(s);node.stop(s+dur+.03)
  }
@@ -61,7 +62,7 @@ function score(ctx,start){
    const f=root*2**(n/12),wave=vowel(f,open)
    for(let k=-1;k<=1;k++){
     const a=f*(1+k*.003)
-    tone((j*2+k+8)%8,at+random()*2,28,a*(chord===4?.94:1.002),a,.039,9+random()*4,wave)
+    tone((j*2+k+8)%8,at+random()*2,28,a*(chord===4?.94:1.002),a,.027,9+random()*4,wave)
    }
   })
   if(at===0||random()<.65)bell(at,pick(),side,.074)
@@ -81,12 +82,45 @@ function score(ctx,start){
   next=at+gap
  }
  const sound=foundry(ctx,start,master,space)
+ // Let each rupture leave a different slow-moving chord in the air.
+ let lastRupture=0,prelude=false,drift=0
+ function resonance(s,t){
+  if(!s||t<0)return
+  const notes=chords[chord],base=73.415
+  if(t>drift){
+   drift=t+4+random()*8
+   const ch=Math.floor(random()*8),n=notes[Math.floor(random()*notes.length)]
+   const f=base*2**(n/12)
+   for(let j=0;j<3;j++){
+    const r=[1,1.5,2.003][j]
+    tone((ch+j*3)%8,t+.05+j*.85,19+j*3,f*r*(1.015-.027*random()),f*r,.022/(1+j*.6),4+random()*4)
+   }
+  }
+  if(s.heat>.66&&!prelude){
+   prelude=true
+   for(let i=0;i<6;i++){
+    const f=base*[.5,1,1.49,2.01,4.07,8.1][i]
+    tone((i*3)%8,t+.03,10,f*.94,f*1.04,.042/(1+i*.36),2.45+random()*1.1)
+   }
+  }
+  if(s.serial!==lastRupture){
+   prelude=false;lastRupture=s.serial
+   const startSide=Math.floor(random()*8)
+   for(let j=0;j<12;j++){
+    const ch=(startSide+3*j)%8,n=notes[j%notes.length]
+    const f=base*2**(n/12)*(j<3?.5:j<8?1:2)
+    const attack=j<3?.22+j*.42:2.2+random()*4
+    tone(ch,t+.07+j*j*.048,27+random()*10,f*(1+.012*random()),f,.059/(1+j*.25),attack,j>5?vowel(f,true):undefined)
+   }
+  }
+ }
  let approaching=false,nextPan=0
  return (basis,weather=.5,close=0,choir)=>{
   sound(choir,basis)
-  if(ctx.currentTime<nextPan)return
+  if(ctx.currentTime<nextPan&&(!choir||choir.serial===lastRupture))return
   nextPan=ctx.currentTime+.055
   const t=ctx.currentTime-start
+  resonance(choir,t)
   if(close>.46&&!approaching){
    approaching=true
    const ch=Math.floor(random()*8)
@@ -122,15 +156,7 @@ function foundry(ctx,start,master,space,random=Math.random){
    return (.64*sig+.22*held+.13*sin(phase*2.7))*exp(-4*u)*gate*Math.min(1,t*2800,(n-i)/70)
   })
  })
- const cracks=Array.from({length:4},(_,j)=>{
-  let old=0,phase=0
-  return buffer(1.7,(t,i,n)=>{
-   const noise=random()*2-1,high=noise-old;old=noise
-   phase+=tau*(39+j*4+198*exp(-23*t))/sr
-   const fracture=.23*high*exp(-t*7)*(sin(87*t+j+4*sin(45*t))>-.3?1:.08)
-   return Math.min(t*850,1,(n-i)/800)*(fracture+.49*sin(phase)*exp(-t*3.9)+.14*sin(phase*3.02)*exp(-t*6))
-  })
- })
+ const vault=preparedVault||cathedral(ctx,random)
  // Two damped recirculating paths feed the existing stereo impulse response.
  const sky=ctx.createGain()
  for(const dt of [.347,.529]){
@@ -163,6 +189,7 @@ function foundry(ctx,start,master,space,random=Math.random){
   return {p,gain,loop}
  })
  let serial=0,nextCut=0,nextMove=0,nextPan=0
+ const nearest=Array(10)
  const pick=()=>tools[Math.floor(random()*tools.length)]
  return (s,m)=>{
   const time=ctx.currentTime
@@ -171,10 +198,11 @@ function foundry(ctx,start,master,space,random=Math.random){
   if(time>=nextPan){
    nextPan=time+.032
    impact.pan.setTargetAtTime(side(...s.site),time,.036)
+   nearest.fill(null)
+   for(const f of s.flock)if(!nearest[f.team]||nearest[f.team].dist>f.dist)nearest[f.team]=f
    for(let j=0;j<10;j++){
     // The nearest worker in each pod takes over its Doppler voice.
-    let f=s.flock[j]
-    for(let i=j+10;i<s.flock.length;i+=10)if(s.flock[i].dist<f.dist)f=s.flock[i]
+    const f=nearest[j]
     if(!f.dist)continue
     const {p,gain,loop}=motors[j],v=Math.min(1,f.speedNow/8)
     const near=1/(.4+f.dist**1.65)
@@ -186,18 +214,26 @@ function foundry(ctx,start,master,space,random=Math.random){
   if(s.serial!==serial){
    serial=s.serial
    const at=time+.008
-   play(cracks[Math.floor(random()*4)],impact,.57,.86+.26*random(),at)
-   for(let j=0;j<25;j++){
+   // A long stereo decay stays in the room as the swarm departs.
+   const rate=.72+random()*.31
+   play(vault,master,.37,rate,at)
+   play(vault,impact,.24,rate,at)
+   play(vault,master,.122,rate*.749,at+.39+random()*.52)
+   for(let j=0;j<18;j++){
     const p=j<7?impact:motors[j%10].p
-    play(pick(),p,.099*(1-j/34),.35+random()*1.34,at+.67*(j/25)**2+random()*.007)
+    play(pick(),p,.059*(1-j/24),.35+random()*1.34,at+2.7*(j/18)**2+random()*.007)
    }
    nextCut=time+.75
   }
   if(s.events.length&&time>=nextCut){
-   const i=s.events[0],f=s.flock[i],p=motors[i%10].p
+   const f=s.events[0],p=motors[f.team].p
    const rate=.52+.39*random()+.036*Math.min(12,f.speedNow)
    const level=.1/(1+.095*f.dist)
    const b=pick()
+   if(f.scan){
+    play(tools[1],p,.053,.49,time+.016)
+    play(tools[1],p,.035,.735,time+.157)
+   }
    play(b,p,level,rate,time+.006)
    if(random()<s.heat*.48){
     for(let k=1;k<=3;k++)play(b,p,level*.58,rate*(1+.07*k),time+.006+.013*k)
@@ -205,9 +241,61 @@ function foundry(ctx,start,master,space,random=Math.random){
    nextCut=time+(.023+random()*.076)*(1.36-s.heat)
   }
   if(time>=nextMove){
-   const i=Math.floor(random()*10),f=s.flock[i]
-   if(f.dist)play(pick(),motors[i].p,.046/(1+.1*f.dist),.36+.07*Math.min(13,f.speedNow),time+.006)
+   const i=Math.floor(random()*10),f=nearest[i]
+   if(f?.dist)play(pick(),motors[i].p,.046/(1+.1*f.dist),.36+.07*Math.min(13,f.speedNow),time+.006)
    nextMove=time+.07+random()*.29
   }
  }
+}
+
+let preparedVault
+// An excited metal plate and the space around it. Render once, off the
+// animation path. The eight delay lines exchange energy through a Householder
+// reflection. Air absorbs high frequencies faster on each traversal.
+function cathedral(ctx,random){
+ const sr=24000,n=sr*18,tau=2*Math.PI
+ const out=ctx.createBuffer(2,n,sr),left=out.getChannelData(0),right=out.getChannelData(1)
+ const lines=[1559,1879,2131,2543,2939,3253,3761,4283].map(n=>new Float32Array(n))
+ const cursor=new Int32Array(8),tap=new Float64Array(8)
+ const modes=[.5,.752,1,1.008,1.49,2.025,2.71,3.98,5.41,6.807,8.17,11.43,16.9,24.27,37.11,53.06]
+ const y=new Float64Array(16),old=y.slice(),gain=y.slice(),a=y.slice(),b=y.slice()
+ modes.forEach((r,j)=>{
+  const decay=Math.exp(-1/(sr*(3.3/(1+.17*r)+random()*.83)))
+  a[j]=2*decay*Math.cos(tau*73.415*r/sr);b[j]=decay*decay
+  gain[j]=Math.sin(tau*73.415*r/sr)/Math.sqrt(1+r*.57)
+ })
+ const stress=new Float32Array(n)
+ for(let j=0;j<93;j++){
+  const at=j===0?0:Math.floor(sr*5.2*random()**3)
+  const len=Math.floor(sr*(.018+random()*.16)),amp=j===0?1:(.05+.31*random())*Math.exp(-at/sr*.62)
+  for(let i=0;i<len;i++)stress[at+i]+=amp*(random()*2-1)*Math.min(1,i/41)*Math.exp(-5*i/len)
+ }
+ let low=0,sub=0,air=0,peak=0
+ for(let i=0;i<n;i++){
+  const t=i/sr,noise=2*random()-1
+  low+=.032*(noise-low);sub+=.008*(low-sub);air+=.21*(noise-air)
+  const pressure=(low-sub)*Math.min(1,t*13)*Math.exp(-.56*t)
+  const excite=stress[i]+pressure*.33
+  let plate=0
+  for(let j=0;j<16;j++){
+   const h=a[j]*y[j]-b[j]*old[j]+gain[j]*excite
+   old[j]=y[j];y[j]=h;plate+=h
+  }
+  const direct=.008*plate+.36*stress[i]+1.73*pressure+.14*air*Math.min(1,t*2)*Math.exp(-t*.71)
+  let sum=0
+  for(let j=0;j<8;j++){
+   tap[j]+=.59*(lines[j][cursor[j]]-tap[j]);sum+=tap[j]
+  }
+  for(let j=0;j<8;j++){
+   const line=lines[j],k=cursor[j]
+   line[k]=.948*(tap[j]-.25*sum)+direct*(j%3===0?.34:-.29)
+   cursor[j]=k+1===line.length?0:k+1
+  }
+  const fade=Math.min(1,(n-i)/(sr*2),i/50)
+  left[i]=fade*(direct+tap[0]+tap[2]-tap[4]-tap[7])
+  right[i]=fade*(direct+tap[1]-tap[3]+tap[5]-tap[6])
+  peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]))
+ }
+ for(let i=0;i<n;i++){left[i]/=peak;right[i]/=peak}
+ return out
 }
