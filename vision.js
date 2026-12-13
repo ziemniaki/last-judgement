@@ -77,10 +77,11 @@ function theatre(canvas,images){
  p.y=side*w*radius;
  float signum=mod(j,2.)*2.-1.;
  p.xz=rot(t*.024*signum+j)*p.xz;
- p.xy=rot(j*1.95)*p.xy;
- p.yz=rot(.29*sin(t*.109+j)+j*2.35)*p.yz;
+ float tilt=i<8?smoothstep(.35,1.,progress):1.;
+ p.xy=rot((mod(j*1.95+pi,2.*pi)-pi)*tilt)*p.xy;
+ p.yz=rot((.29*sin(t*.109+j)+mod(j*2.35+pi,2.*pi)-pi)*tilt)*p.yz;
  if(i<8){
- p.y+=signum*(1.-progress)*radius*2.25;
+ p.y+=signum*(1.-smoothstep(0.,.39,progress))*radius*2.25;
  }else{
  p=vec3(cos(a),sin(a),0.)*(1.+side*w)*(.7+mod(j,4.)*.19);
  p.xy=rot(t*.09*signum)*p.xy;
