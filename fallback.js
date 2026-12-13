@@ -53,10 +53,11 @@ function lantern(canvas,images){
  const atlas=images[1]
  const sx=id%4*.25,sy=Math.floor(id/4)*.25
  const tw=.25,th=.25
- const nx=sw>.65?8:sw>.25?4:1,ny=sh>.55?8:sh>.24?4:1
+ // Keep each transparent wash intact. Only the receding staircase needs strips.
+ const nx=1,ny=id===3?32:1
  const span=sw
   function point(u,v){
- if(id===1)v+=Math.abs(u)*.083*Math.sin(.47*t)
+ if(id===1)v*=1+.06*Math.sin(.47*t)
  const x=u*cr-v*sr,y=u*sr+v*cr
  const dx=Math.sin(x)*Math.cos(y),dy=Math.sin(y),dz=-Math.cos(x)*Math.cos(y)
  const z=dy*sb+dz*cb
@@ -64,14 +65,15 @@ function lantern(canvas,images){
  return project(radius*(dx*ca-z*sa),radius*(dy*cb-dz*sb),radius*(dx*sa+z*ca))
  }
  c.globalAlpha=data[j+8]
+ if(!c.globalAlpha)continue
  for(let row=0;row<ny;row++)for(let col=0;col<nx;col++){
  const u=((col+.5)/nx-.5)*span,v=(.5-(row+.5)/ny)*sh
  const p=point(u,v)
  if(!p||p[0]<-w||p[0]>2*w||p[1]<-h||p[1]>2*h)continue
- const right=point(u+span/nx*.05,v),down=point(u,v-sh/ny*.05)
+ const right=point(u+span/nx*.004,v),down=point(u,v-sh/ny*.004)
  if(!right||!down)continue
- c.save();c.transform((right[0]-p[0])*20,(right[1]-p[1])*20,(down[0]-p[0])*20,(down[1]-p[1])*20,p[0],p[1])
- c.drawImage(atlas,(sx+tw*col/nx)*atlas.width,(sy+th*row/ny)*atlas.height,tw/nx*atlas.width,th/ny*atlas.height,-.506,-.506,1.012,1.012)
+ c.save();c.transform((right[0]-p[0])*250,(right[1]-p[1])*250,(down[0]-p[0])*250,(down[1]-p[1])*250,p[0],p[1])
+ c.drawImage(atlas,(sx+tw*col/nx)*atlas.width,(sy+th*row/ny)*atlas.height,tw/nx*atlas.width,th/ny*atlas.height,-.5,id===3?-.532:-.5,1,id===3?1.064:1)
  c.restore()
  }
  }

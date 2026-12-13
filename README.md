@@ -1,6 +1,6 @@
 # The Last Judgement · Dies Irae III
 
-[Enter the work](https://ziemniaki.github.io/last-judgement/?v=5)
+[Enter the work](https://ziemniaki.github.io/last-judgement/?v=6)
 
 A perpetual oratorio for a single witness. Four stations stand in a drowned landscape. A figure opens its wings above a stair. Across the water the same stair leads into a fissure. Between them stand a grove of cypresses and the fossil of a vanished sea. Overhead, the teeth of a clock become the petals of a rose window.
 
@@ -14,7 +14,7 @@ Sixteen procedural motifs share one transparent texture. They occupy 56 curved s
 
 The horizon is generated once from noise fields, then lit and refracted at runtime. The five WebP files from the previous edition remain in the repository for archival use. This edition loads none of them.
 
-WebGL 2 uses separate eye perspectives, premultiplied textures, mipmaps, depth testing and a radial lens pass with adaptive resolution. A lighter Canvas 2D fallback approximates each shell with tangent patches.
+WebGL 2 uses separate eye perspectives, premultiplied textures, mipmaps, depth testing and a radial lens pass with adaptive resolution. A lighter Canvas 2D fallback uses tangent planes and segmented steps.
 
 The audio clock drives the image. Web Audio schedules successive phrases of inharmonic bells, formant spectra, air and high metallic grains in eight head-relative groups. The same evolving stochastic variable influences atmospheric light and vowel colour.
 
