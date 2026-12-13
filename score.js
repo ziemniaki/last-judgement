@@ -1,3 +1,7 @@
+// Amplitude law in virtual metres. Apply before splitting dry and wet paths.
+function rangeGain(distance,reference=3){
+ return 1/Math.sqrt(1+(distance/reference)**2)
+}
 // Spatial oratorio. The bell spectrum gradually resolves into the choir's partials.
 function score(ctx,start){
  const master=ctx.createGain(),lim=ctx.createDynamicsCompressor()
@@ -87,6 +91,7 @@ function score(ctx,start){
  function resonance(s,t){
   if(!s||t<0)return
   const notes=chords[chord],base=73.415
+  const local=rangeGain(Math.hypot(...s.site),8)
   if(t>drift){
    drift=t+4+random()*8
    const ch=Math.floor(random()*8),n=notes[Math.floor(random()*notes.length)]
@@ -100,7 +105,7 @@ function score(ctx,start){
    prelude=true
    for(let i=0;i<6;i++){
     const f=base*[.5,1,1.49,2.01,4.07,8.1][i]
-    tone((i*3)%8,t+.03,10,f*.94,f*1.04,.042/(1+i*.36),2.45+random()*1.1)
+    tone((i*3)%8,t+.03,10,f*.94,f*1.04,.042*local/(1+i*.36),2.45+random()*1.1)
    }
   }
   if(s.serial!==lastRupture){
@@ -110,7 +115,7 @@ function score(ctx,start){
     const ch=(startSide+3*j)%8,n=notes[j%notes.length]
     const f=base*2**(n/12)*(j<3?.5:j<8?1:2)
     const attack=j<3?.22+j*.42:2.2+random()*4
-    tone(ch,t+.07+j*j*.048,27+random()*10,f*(1+.012*random()),f,.059/(1+j*.25),attack,j>5?vowel(f,true):undefined)
+    tone(ch,t+.07+j*j*.048,27+random()*10,f*(1+.012*random()),f,.059*local/(1+j*.25),attack,j>5?vowel(f,true):undefined)
    }
   }
  }
@@ -205,9 +210,9 @@ function foundry(ctx,start,master,space,random=Math.random){
     const f=nearest[j]
     if(!f.dist)continue
     const {p,gain,loop}=motors[j],v=Math.min(1,f.speedNow/8)
-    const near=1/(.4+f.dist**1.65)
+    const near=rangeGain(f.dist,2.4)
     p.pan.setTargetAtTime(side(f.x,f.y,f.z),time,.032)
-    gain.gain.setTargetAtTime((.029+.083*v)*near+.003*s.heat,time,.042)
+    gain.gain.setTargetAtTime((.012+.031*v+.002*s.heat)*near,time,.042)
     loop.playbackRate.setTargetAtTime(Math.max(.52,Math.min(2.4,.74+.67*v-.039*f.radial+.34*s.heat)),time,.038)
    }
   }
@@ -215,24 +220,24 @@ function foundry(ctx,start,master,space,random=Math.random){
    serial=s.serial
    const at=time+.008
    // A long stereo decay stays in the room as the swarm departs.
-   const rate=.72+random()*.31
-   play(vault,master,.37,rate,at)
-   play(vault,impact,.24,rate,at)
-   play(vault,master,.122,rate*.749,at+.39+random()*.52)
+   const rate=.72+random()*.31,level=rangeGain(Math.hypot(...s.site),8)
+   play(vault,master,.37*level,rate,at)
+   play(vault,impact,.24*level,rate,at)
+   play(vault,master,.122*level,rate*.749,at+.39+random()*.52)
    for(let j=0;j<18;j++){
     const p=j<7?impact:motors[j%10].p
-    play(pick(),p,.059*(1-j/24),.35+random()*1.34,at+2.7*(j/18)**2+random()*.007)
+    play(pick(),p,.059*level*(1-j/24),.35+random()*1.34,at+2.7*(j/18)**2+random()*.007)
    }
    nextCut=time+.75
   }
   if(s.events.length&&time>=nextCut){
    const f=s.events[0],p=motors[f.team].p
    const rate=.52+.39*random()+.036*Math.min(12,f.speedNow)
-   const level=.1/(1+.095*f.dist)
+   const level=.096*rangeGain(f.dist)
    const b=pick()
    if(f.scan){
-    play(tools[1],p,.053,.49,time+.016)
-    play(tools[1],p,.035,.735,time+.157)
+    play(tools[1],p,level*.55,.49,time+.016)
+    play(tools[1],p,level*.36,.735,time+.157)
    }
    play(b,p,level,rate,time+.006)
    if(random()<s.heat*.48){
@@ -242,7 +247,7 @@ function foundry(ctx,start,master,space,random=Math.random){
   }
   if(time>=nextMove){
    const i=Math.floor(random()*10),f=nearest[i]
-   if(f?.dist)play(pick(),motors[i].p,.046/(1+.1*f.dist),.36+.07*Math.min(13,f.speedNow),time+.006)
+   if(f?.dist)play(pick(),motors[i].p,.046*rangeGain(f.dist),.36+.07*Math.min(13,f.speedNow),time+.006)
    nextMove=time+.07+random()*.29
   }
  }

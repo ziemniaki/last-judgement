@@ -1,13 +1,17 @@
-# The Last Judgement · Dies Irae VII · Cor Mundi · The Surveyors
+# The Last Judgement · Dies Irae VIII · Cor Mundi · The Surveyors
 
-[Enter the work](https://ziemniaki.github.io/last-judgement/?v=11)
+[Enter the work](https://ziemniaki.github.io/last-judgement/?v=12)
 
 A perpetual oratorio for a single witness. A vein of light passes under the teeth of a brass wheel. Follow it around your head and it passes over them. A second, smaller pulse follows the first. The instrument is alive.
 
 ## The Surveyors
 Ten crews of twelve traverse an invisible cubic lattice. Their routes change one coordinate at a time. Crews survey the bands, box in a moving target, probe the weave and approach the witness in small inspection parties. Individual workers transfer between crews. At overload the formation breaks apart and two fragmented shock fronts travel out from the joint.
 
-The drones have opaque faceted hulls, paired engine pods and red optics. Both eyes see the same meshes from different positions. The renderer culls distant offscreen bodies and draws the visible instances in a single batch per eye. A second pass draws emissive lights, beams, trails and shock fronts. The software fallback uses simpler solid bodies.
+Most work happens on the outer shells. A single crew can send three observers inward while their escorts keep their distance. Close repairs use fewer crews and alternate with distant work.
+
+The hulls have patches of oxidised steel and a scored gold ring around each central optic. Amber indicates survey or escort duty, violet marks a probe, cyan signals an inspection of the witness and red marks repair or rupture. Both eyes see the same meshes from different positions. The renderer culls distant offscreen bodies and draws the visible instances in a single batch per eye. A second pass draws emissive lights, beams, trails and shock fronts. The software fallback uses simpler solid bodies.
+
+For a source at distance d the amplitude multiplier is 1 / sqrt(1 + (d / r)²). The reference distance r is 2.4 metres for motors, 3 for small gestures and 8 for ruptures. The rupture distance sets the level of both the direct sound and the reverberant tail at onset. The independent oratorio continues across changes of work site.
 
 A close inspection sounds a pair of short calls. Each crew has a head-relative motor voice controlled by its nearest member. The fast cuts give way to a swelling chord before a rupture. At entry the instrument generates a stereo recording of a modelled plate with sixteen modes, excited by a field of small fractures. An eight-line feedback network creates a long, frequency-dependent decay. Each rupture layers two tunings of this sound with scattered cuts and a twelve-voice response on the current harmony. The next crew can arrive while the previous chord is still sounding.
 

@@ -11,29 +11,35 @@ function murmuration(rand=Math.random){
  const grid=.21,snap=x=>grid*Math.round(x/grid)
  const origin=[0,0,0],axes=['x','y','z']
  const teams=Array.from({length:10},(_,i)=>({
-  a:i*2.4,ring:11+i%9,mode:i===0?'scan':'survey',until:i===0?8:3+rand()*6,
-  anchor:i===0?[0,0,-1.47]:null,step:0,next:0,turn:i%2?1:-1
+  a:i*2.4+.84,ring:i,mode:'survey',until:0,
+  anchor:null,step:0,next:0,turn:i%2?1:-1
  }))
  const flock=Array.from({length:120},(_,i)=>{
   const team=i%10,slot=Math.floor(i/10),a=teams[team].a
-  const r=team===0?3.2:4+rand()*6
-  const x=snap(r*sin(a)+(slot%4-1.5)*.51),y=snap((team%3-1)*1.3+(Math.floor(slot/4)-1)*.63),z=snap(-r*cos(a))
+  const r=12+rand()*18
+  const x=snap(r*sin(a)+(slot%4-1.5)*.51),y=snap((team%3-1)*r*.58+(Math.floor(slot/4)-1)*.63),z=snap(-r*cos(a))
   return {x,y,z,team,slot,trail:[x,y,z],vx:0,vy:0,vz:0,size:.088+rand()*.035,
    yaw:-a,pitch:0,rank:rand(),speed:.74+rand()*.58,dist:hypot(x,y,z),radial:0,speedNow:0,
    axis:-1,until:rand()*.55,flash:0,aim:origin,pulse:rand(),dest:null,route:0}
  })
  const stream=new Float32Array(flock.length*24)
  const s={stream,flock,site:[0,0,-5],events:[],heat:0,blast:0,serial:0,teams,swaps:0}
- let now=0,begin=0,span=14+rand()*3,ring=16,angle=-.24,release=-50,rest=0,change=4
+ let now=0,begin=0,span=14+rand()*3,ring=11,angle=.19,release=-50,rest=0,change=4
+ // Stagger foreground visits. A single crew can send three inspectors.
+ let inspection=23+rand()*13,crews=4
+ const lamps={survey:0,scan:1,probe:2,repair:3}
  const corners=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]]
  function assign(p,i,working,progress){
-  if(working&&i>=3&&progress>(i-3)*.075){
+  if(working&&i>=10-crews&&progress>(i-10+crews)*.083){
    p.mode='repair';p.anchor=s.site
   }else if(p.mode==='repair'||now>p.until||!p.anchor){
-   p.mode=i<3&&p.mode!=='scan'&&rand()<.52?'scan':rand()<.48?'probe':'survey'
-   p.ring=9+Math.floor(rand()*11);p.a+=1+rand()*3
-   p.until=now+5+rand()*6
-   p.anchor=p.mode==='scan'?[snap(sin(p.a)*1.68),snap(.42*sin(p.a*3)),snap(-cos(p.a)*1.68)]:mooring(dataNow,p.ring,p.a)
+   const visit=i===0&&now>=inspection
+   if(visit)inspection=now+37+rand()*29
+   p.mode=visit?'scan':rand()<.48?'probe':'survey'
+   p.ring=i===0?10+Math.floor(rand()*5):Math.floor(rand()*13)
+   p.a+=1+rand()*3
+   p.until=now+(visit?9:10+rand()*9)
+   p.anchor=p.mode==='scan'?[snap(sin(p.a)*2.1),snap(.42*sin(p.a*3)),snap(-cos(p.a)*2.1)]:mooring(dataNow,p.ring,p.a)
    p.next=now
   }
   if(p.mode==='probe')p.anchor=mooring(dataNow,p.ring,p.a)
@@ -51,7 +57,7 @@ function murmuration(rand=Math.random){
   let a=j%4-1.5,b=Math.floor(j/4)-1,c=0
   if(p.mode==='scan'){
    // Three instruments close in. Their escorts hold a wider perimeter.
-   const k=j<3?1:1.9
+   const k=j<3?1:4.7
    a=(j<3?j-1:a*1.6)+.5*corners[p.step][0]
    b=j<3?.43*corners[p.step][1]:b*1.7
    f.dest=[k*x+.55*a*cos(p.a),k*y+.58*b,k*z+.55*a*sin(p.a)].map(snap)
@@ -80,7 +86,8 @@ function murmuration(rand=Math.random){
     const k=(f.route+j)%3,x=f[axes[k]],to=f.dest[k]
     const other=Math.max(abs(f[axes[(k+1)%3]]),abs(f[axes[(k+2)%3]]))
     if(other<1.24&&(x*to<=0||abs(to)<1.24))continue
-    const weight=abs(to-x)*(j===0?1.38:1)
+    // Prefer the outward leg before crossing to another sector.
+    const weight=abs(to-x)*(j===0?1.38:1)*(abs(to)>abs(x)&&x*to>=0?2.8:1)
     if(weight>best){best=weight;f.axis=k}
    }
    if(f.axis<0){
@@ -91,12 +98,12 @@ function murmuration(rand=Math.random){
     }
     f.dest=null
     f.until=now+(p.mode==='scan'?.79:p.mode==='probe'?.38:.13)*(.52+rand())*(1-.78*s.heat)
-    if(p.mode!=='survey'&&(p.mode==='scan'||hypot(f.x-p.anchor[0],f.y-p.anchor[1],f.z-p.anchor[2])<4.2)&&rand()<(p.mode==='scan'?.91:.58)){
+    if(p.mode!=='survey'&&(p.mode==='scan'?f.slot<3:hypot(f.x-p.anchor[0],f.y-p.anchor[1],f.z-p.anchor[2])<4.2)&&rand()<(p.mode==='scan'?.91:.58)){
      f.flash=1;s.events.push(f)
     }
    }else{
     f.trail=[f.x,f.y,f.z]
-    f.rate=f.speed*(p.mode==='scan'?2.2:3.6+rand()*2.9+(p.mode==='repair'?10*s.heat:0))
+    f.rate=f.speed*(p.mode==='scan'&&f.dist<5?2.45:3.6+rand()*2.9+Math.min(11,f.dist*.33)+(p.mode==='repair'?10*s.heat:0))
    }
   }
   if(f.axis>=0){
@@ -112,7 +119,7 @@ function murmuration(rand=Math.random){
   now+=dt
   if(now>begin+span&&release<begin){
    release=now;s.serial++;rest=5+rand()*5
-   for(const f of flock)if(teams[f.team].mode==='repair'){
+   for(const f of flock)if(teams[f.team].mode==='repair'&&hypot(f.x-s.site[0],f.y-s.site[1],f.z-s.site[2])<6){
     const a=rand()*tau,b=rand()*2-1,k=(7+rand()*16)*(.6+Math.min(1,hypot(...s.site)/9))
     const r=k*Math.sqrt(1-b*b)
     f.kick=[r*sin(a),k*b,r*cos(a)];f.flash=1;f.axis=-1;f.dest=null
@@ -121,8 +128,10 @@ function murmuration(rand=Math.random){
   if(release>=begin&&now>release+rest){
    begin=now;span=13+rand()*15
    let next
-   do next=9+Math.floor(rand()*11)
+   // Keep inner repairs brief and separate them with at least one distant job.
+   do next=ring<13&&rand()<.26?13+Math.floor(rand()*6):Math.floor(rand()*13)
    while(next===ring)
+   crews=next>=15?2:next>=12?3:4+Math.floor(rand()*2)
    ring=next;angle+=1.4+rand()*3.5
   }
   const age=now-release,work=release<begin,progress=Math.min(1,(now-begin)/span)
@@ -153,7 +162,8 @@ function murmuration(rand=Math.random){
    f.speedNow=hypot(f.vx,f.vy,f.vz)
    const d=hypot(f.x,f.y,f.z)
    f.radial=(d-f.dist)/dt;f.dist=d
-   f.scan=p.mode==='scan'
+   f.scan=p.mode==='scan'&&f.slot<3
+   f.mode=f.kick?3:p.mode==='scan'&&!f.scan?0:lamps[p.mode]
    f.aim=f.scan?origin:p.anchor
    const aim=f.scan||f.flash>.04||f.speedNow<.2
    const u=aim?f.aim[0]-f.x:f.vx,v=aim?f.aim[1]-f.y:f.vy,w=aim?f.aim[2]-f.z:f.vz
@@ -167,7 +177,7 @@ function murmuration(rand=Math.random){
   const delta=Math.min(.25,Math.max(0,t-now))
   if(t>now+.25){
    const skip=t-now-.25
-   now+=skip;begin+=skip;release+=skip;change+=skip
+   now+=skip;begin+=skip;release+=skip;change+=skip;inspection+=skip
    for(const p of teams){p.until+=skip;p.next+=skip}
    for(const f of flock)f.until+=skip
   }
@@ -176,7 +186,7 @@ function murmuration(rand=Math.random){
   for(let i=0;i<flock.length;i++){
    const f=flock[i],j=i*24
    stream.set([f.x,f.y,f.z,f.size,f.vx,f.vy,f.vz,f.yaw,f.flash,s.heat,s.blast,f.rank,
-    ...s.site,i,...f.aim,f.pitch,...f.trail,f.scan?1:0],j)
+    ...s.site,i,...f.aim,f.pitch,...f.trail,f.mode||0],j)
   }
   return s
  }

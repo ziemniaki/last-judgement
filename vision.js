@@ -169,12 +169,18 @@ function theatre(canvas,images){
   p.xz=rot(-flight.w)*p.xz;
   return p;
  }
- float scale(){return body.w*(1.+.037*length(body.xyz));}
+ float scale(){return body.w*(1.+.013*min(30.,length(body.xyz)));}
+ vec3 lamp(){
+  if(wake.w<.5)return vec3(1.,.51,.086);
+  if(wake.w<1.5)return vec3(.12,.9,1.);
+  if(wake.w<2.5)return vec3(.67,.27,1.);
+  return vec3(1.,.047,.012);
+ }
  `
  const metal=program(project+chassis+`
  layout(location=4) in vec3 point;
  layout(location=7) in vec4 normal;
- out vec3 shade;
+ out vec3 shade,metalPoint;flat out float alloy;
  void main(){
  vec3 n=orient(normal.xyz),pos=body.xyz+orient(point)*scale();
  vec3 v=normalize(-pos),r=reflect(-v,n);
@@ -182,15 +188,34 @@ function theatre(canvas,images){
  float light=max(0.,dot(n,normalize(vec3(-.5,.9,.42))));
  float strip=pow(max(0.,1.-abs(r.y-.42)),12.);
  float m=normal.w;
- vec3 c=vec3(.029,.039,.061)+vec3(.14,.19,.24)*light;
- c+=vec3(.47,.67,.91)*(strip*.69+edge*.49);
+ vec3 c=vec3(.045,.044,.048)+vec3(.23,.204,.167)*light;
+ c+=vec3(.53,.57,.60)*(strip*.69+edge*.49);
  c+=vec3(1.,.51,.21)*pow(max(0.,-r.x),13.)*.75;
  c*=m==0.?.62:m==1.?1.:1.38;
- c.r+=.21*state.x;
- if(m>2.5)c=m>3.5?vec3(1.,.72,.48):vec3(1.,.024,.007)*(.83+state.x);
- shade=c*fade();project(pos);
- }`,`in vec3 shade;out vec4 color;
- void main(){color=vec4(shade,1.);}`)
+ c+=lamp()*.14*state.x;
+ if(m>2.5)c=m>3.5?mix(lamp(),vec3(1.),.61):lamp()*(.81+state.x);
+ metalPoint=point;alloy=m;shade=c*fade();project(pos);
+ }`,`in vec3 shade,metalPoint;flat in float alloy;out vec4 color;
+ void main(){
+ vec3 c=shade;
+ vec3 p=metalPoint;
+ float detail=1.-smoothstep(.085,.29,length(fwidth(p)));
+ if(alloy<2.5&&detail>0.){
+  // Corrosion and incisions stay in hull coordinates as the vehicle turns.
+  float pit=fract(sin(dot(floor(p*34.),vec3(13.71,53.42,37.31)))*2731.45);
+  float tarnish=sin(14.*p.x+sin(21.*p.z))+cos(19.*p.y+9.*p.z)+pit;
+  float oxide=smoothstep(.43,1.64,tarnish);
+  c=mix(c,c*vec3(1.48,.65,.31)+vec3(.079,.024,.004)*fade(),oxide*detail*.82);
+  c*=1.+detail*(pit-.5)*.32;
+  float r=length(p.xy);
+  float spokes=abs(sin(12.*atan(p.y,p.x)));
+  float stamp=min(abs(r-.324),abs(r-.396));
+  float gold=1.-smoothstep(.007,.026,stamp);
+  if(r>.32&&r<.4&&spokes<.25)gold=1.;
+  if(p.z>.48&&r<.45)c=mix(c,vec3(.93,.61,.215)*fade(),gold*detail);
+ }
+ color=vec4(c,1.);
+ }`)
  const angels=program(project+chassis+`
  layout(location=4) in vec2 corner;
  out vec2 local;
@@ -202,7 +227,7 @@ function theatre(canvas,images){
  float d=length(pos),pulse=state.x,blast=state.z;
  part=gl_VertexID/6;
  vec2 q=corner;local=q*2.-1.;
- hue=vec3(1.,.035,.009);
+ hue=lamp();
  strength=fade()*(.73+.46*pulse+.38*blast);
  if(part>=5){
   if(blast<.012){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -228,16 +253,17 @@ function theatre(canvas,images){
  }else{
   bool laser=part==4;
   if(laser&&(pulse<.06||blast>.002)){gl_Position=vec4(2.,2.,2.,1.);return;}
-  vec3 end=wake.xyz;
+  vec3 delta=wake.xyz-pos;
+  vec3 end=pos+delta*min(1.,.92/max(.001,length(delta)));
   if(laser){
    pos+=orient(vec3(0.,0.,.74))*scale();
    end=aim.xyz;
-   if(wake.w>.5)end=mix(pos,vec3(.45*sin(t*4.),.48*cos(t*3.),0.),.47);
+   if(wake.w==1.)end=mix(pos,vec3(.45*sin(t*4.),.48*cos(t*3.),0.),.47);
   }
   vec3 edge=cross(end-pos,front);
   edge/=max(length(edge),.0001);
   pos=mix(pos,end,q.x)+edge*local.y*(.002*d+.005);
-  strength*=laser?pulse*1.35:min(1.,length(flight.xyz)*.24);
+  strength*=(laser?pulse*1.15:min(.66,length(flight.xyz)*.19))/(1.+.08*d);
  }
  project(pos);
  }`,`in vec2 local;flat in int part;flat in vec3 hue;flat in float strength;out vec4 color;
@@ -245,7 +271,7 @@ function theatre(canvas,images){
  vec3 c=hue;
  if(part<3){
   float r=length(local);
-  c=hue*(1.64*exp(-r*4.8)+.14*exp(-r*2.7))+vec3(1.,.47,.26)*exp(-r*14.);
+  c=hue*(1.64*exp(-r*4.8)+.14*exp(-r*2.7))+mix(hue,vec3(1.),.5)*exp(-r*14.);
  }else if(part<5){
   float a=1.-abs(local.y);
   c*=a*a*(part==3?.49*(1.-local.x):1.21);
