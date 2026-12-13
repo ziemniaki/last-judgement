@@ -7,8 +7,10 @@ function lantern(canvas,images){
  const k=Math.min(scale,Math.sqrt(650000/(innerWidth*innerHeight)))
  canvas.width=2*Math.round(k*canvas.clientWidth/2);canvas.height=Math.round(k*canvas.clientHeight)
  }
- function draw(t,m,dual){
+ const swarm=murmuration()
+ function draw(t,m,dual,preview=false){
  const {data,weather,close}=world(t)
+ const choir=(preview?murmuration():swarm)(t,data)
  let vw=canvas.width/(dual?2:1),vh=canvas.height,z=dual?.96:.715
  if(w!==vw||h!==vh){
  w=sheet.width=vw;h=sheet.height=vh;buf=s.createImageData(w,h);out=new Uint32Array(buf.data.buffer)
@@ -89,9 +91,32 @@ function lantern(canvas,images){
  let k=j%9?1:q[2]*.074
  c.fillStyle=j%5?'#b8e4ed99':'#ffd89cbb';c.fillRect(q[0],q[1],k,k*(1.3*Math.sin(j+t)))
  }
+ c.save();c.globalCompositeOperation='lighter'
+ const target=project(...choir.site)
+ for(const bird of choir.flock){
+  const {x,y,z,vx,vy,vz,size,phase,rank,flash}=bird
+  const p=project(x,y,z),trail=project(x-vx*.055,y-vy*.055,z-vz*.055)
+  if(!p||p[0]<-70||p[0]>w+70||p[1]<-70||p[1]>h+70)continue
+  const r=Math.max(1,p[2]*size*(1+.046*(bird.dist||0)))
+  c.strokeStyle=choir.blast>.15||rank<.22?'#ff9249':'#58ebff'
+  c.lineWidth=1;c.globalAlpha=.48
+  c.beginPath();c.moveTo(p[0],p[1])
+  if(flash>.48&&target&&choir.blast<.002)c.lineTo(target[0],target[1])
+  else if(trail)c.lineTo(trail[0],trail[1])
+  c.stroke();c.save();c.translate(p[0],p[1]);c.rotate(.6*Math.sin(phase*.23))
+  c.globalAlpha=.97;c.lineWidth=Math.max(1,r*.115)
+  c.beginPath()
+  for(let n=0;n<3;n++)for(let side of [-1,1]){
+   c.moveTo(0,0);c.lineTo(side*r*(1.34-.2*n),r*(.55*n-.56-.36*Math.sin(phase-n*.71)))
+  }
+  c.stroke();c.strokeStyle='#ffefa6';c.beginPath();c.ellipse(0,-r*.54,r*.27,r*.12,0,0,Math.PI*2);c.stroke()
+  c.fillStyle='#fffeed';c.fillRect(-r*.11,-r*.32,Math.max(1,r*.22),r*.92)
+  c.restore()
+ }
+ c.restore()
  wash('#ffcb86',.021*light);wash('#000',1-ramp(-3,2));c.restore()
  }
- return {weather,close}
+ return {weather,close,choir}
  }
  return {draw,size}
 }

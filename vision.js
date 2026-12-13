@@ -157,6 +157,86 @@ function theatre(canvas,images){
  vec3 c=texture(frame,q).rgb;
  color=vec4(c*mask,1.);
  }`)
+ // One instanced draw. Six hinged vanes, halo, body, ion wake and weld.
+ const angels=program(project+`
+ layout(location=4) in vec2 corner;
+ layout(location=0) in vec4 body;
+ layout(location=1) in vec4 flight;
+ layout(location=2) in vec4 state;
+ layout(location=3) in vec4 joint;
+ out vec2 local;
+ flat out int part;
+ flat out vec3 hue;
+ flat out float strength;
+ void main(){
+ vec3 pos=body.xyz,vel=flight.xyz;
+ float d=length(pos),speed=length(vel),pulse=state.x,blast=state.z;
+ float size=body.w*(1.+.046*d);
+ vec3 front=-pos/d;
+ vec3 right=normalize(cross(vec3(.001,1.,.002),front));
+ vec3 up=cross(front,right);
+ float bank=.59*sin(flight.w*.23)+.55*dot(vel,right)/(1.+speed);
+ vec3 X=cos(bank)*right+sin(bank)*up,Y=cos(bank)*up-sin(bank)*right;
+ part=gl_VertexID/6;
+ vec2 q=corner;local=q*2.-1.;
+ hue=state.w<.22?vec3(1.,.49,.14):vec3(.26,.9,1.);
+ hue=mix(hue,vec3(1.,.16,.045),blast);
+ strength=fade()*(.73+.46*pulse+.38*blast);
+ if(part>=9){
+  if(blast<.012){gl_Position=vec4(2.,2.,2.,1.);return;}
+  // Two staggered, broken shock fronts in the tangent of the failed joint.
+  vec3 axis=normalize(-joint.xyz),U=normalize(cross(vec3(.001,1.,.002),axis)),V=cross(axis,U);
+  float tier=part==9?1.:.61;
+  float n=floor(joint.w/20.),u=fract(joint.w/20.);
+  float a=n*pi/3.,b=a+pi/3.;
+  vec3 A=U*cos(a)+V*sin(a),B=U*cos(b)+V*sin(b);
+  float k=state.w;
+  float radius=length(joint.xyz)*(.04+.72*tier*(1.-pow(blast,.62)));
+  vec3 dir=mix(A,B,u+q.x*.048);
+  pos=joint.xyz+radius*(dir*(1.+local.y*(.002+.014*k)+.042*floor(k*4.))+axis*(k-.5)*.49);
+  strength*=sqrt(blast)*(.55+k);
+  hue=part==9?vec3(1.,.32,.08):vec3(.18,.83,1.);
+ }else if(part<6){
+  float side=part%2==0?1.:-1.,n=float(part/2);
+  float flap=sin(flight.w-n*.71);
+  float sweep=.53-.58*n+.39*flap;
+  float reach=(1.34-n*.2)*(.88+.12*flap);
+  float tip=q.x*reach;
+  float width=(.115-.023*n)*(1.-.91*q.x);
+  pos+=size*(X*side*(.08+tip)+Y*(.12-.12*n+tip*sweep+local.y*width)+front*(tip*flap*.43));
+  strength*=1.-.17*n;
+ }else if(part==6){
+  pos+=size*(X*local.x+Y*local.y)*1.12;
+ }else{
+  vec3 end=part==7?pos-vel*(.047+.056*blast):joint.xyz;
+  if(part==8&&(pulse<.18||blast>.002)){gl_Position=vec4(2.,2.,2.,1.);return;}
+  vec3 edge=cross(end-pos,front);
+  edge/=max(length(edge),.0001);
+  pos=mix(pos,end,q.x)+edge*local.y*(.003*d+.008);
+  strength*=part==7?min(1.,speed*.18):pulse*.8;
+ }
+ project(pos);
+ }`,`in vec2 local;flat in int part;flat in vec3 hue;flat in float strength;out vec4 color;
+ void main(){
+ vec3 c;
+ if(part>=9)c=hue;
+ else if(part<6){
+  float bar=step(.02,local.x)*step(local.x,.14);
+  c=mix(hue,vec3(1.,.99,.84),.41+.36*local.x)*(1.-.82*bar);
+ }else if(part==6){
+  vec2 p=local*1.12;
+  float r=length(p);
+  float ring=abs(length((p-vec2(0.,.49))*vec2(1.,1.95))-.28);
+  float halo=1.-smoothstep(.022,.022+max(.015,fwidth(ring)),ring);
+  float body=abs(p.x)*4.6+abs(p.y+.06)*1.53;
+  float blade=1.-smoothstep(.72,1.05,body);
+  c=hue*(.49*exp(-r*3.1)+exp(-r*10.)*1.5)+vec3(1.,.59,.18)*halo+vec3(1.,.96,.79)*blade;
+ }else{
+  float a=1.-abs(local.y);
+  c=(part==7?hue:vec3(1.,.44,.14))*a*a*(part==7?.46*(1.-local.x):1.21);
+ }
+ color=vec4(c*strength,1.);
+ }`)
  function tex(i,img){
  gl.activeTexture(gl.TEXTURE0+i)
  let id=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,id)
@@ -187,8 +267,21 @@ function theatre(canvas,images){
  gl.bindRenderbuffer(gl.RENDERBUFFER,depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h)
  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth)
  }
- function draw(t,basis,dual){
+ const swarm=murmuration(),vao=gl.createVertexArray(),workers=gl.createBuffer()
+ gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(Array(11).fill([0,0,1,0,1,1,0,0,1,1,0,1]).flat()),gl.STATIC_DRAW)
+ gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,2,gl.FLOAT,false,0,0)
+ gl.bindBuffer(gl.ARRAY_BUFFER,workers)
+ for(let i=0;i<4;i++){
+  gl.enableVertexAttribArray(i)
+  gl.vertexAttribPointer(i,4,gl.FLOAT,false,64,i*16)
+  gl.vertexAttribDivisor(i,1)
+ }
+ gl.bindVertexArray(null)
+ function draw(t,basis,dual,preview=false){
  const {data,weather,close}=world(t)
+ const choir=(preview?murmuration():swarm)(t,data)
+ gl.bindBuffer(gl.ARRAY_BUFFER,workers);gl.bufferData(gl.ARRAY_BUFFER,choir.stream,gl.DYNAMIC_DRAW)
  let w=canvas.width,h=canvas.height,xw=dual?w/2:w
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.clear(gl.DEPTH_BUFFER_BIT)
  for(let i=0;i<(dual?2:1);i++){
@@ -205,10 +298,13 @@ function theatre(canvas,images){
  gl.disable(gl.BLEND)
  use(leaves);gl.drawArraysInstanced(gl.TRIANGLES,0,12,15)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false)
- use(dust);gl.drawArrays(gl.POINTS,0,1450);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
+ use(dust);gl.drawArrays(gl.POINTS,0,1450)
+ use(angels);gl.bindVertexArray(vao)
+ gl.drawArraysInstanced(gl.TRIANGLES,0,66,choir.flock.length)
+ gl.bindVertexArray(null);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.useProgram(lens.p);gl.uniform1i(lens.u.dual,dual?1:0);gl.drawArrays(gl.TRIANGLES,0,3)
- return {weather,close}
+ return {weather,close,choir}
  }
  return {draw,size}
 }

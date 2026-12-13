@@ -64,8 +64,8 @@ button.onclick=async()=>{
  if((heading==null||t< -2)&&Math.abs(pose[7])<.94)heading=Math.atan2(-pose[6],pose[8])
  basis=multiply(Y(heading||0),pose)
  }else basis=multiply(Y(yaw+(manual?0:.072*S(.049*t))),X(pitch))
- const {weather,close}=renderer.draw(t,basis,vr)
- if(count%4===0)pan(basis,weather,close)
+ const {weather,close,choir}=renderer.draw(t,basis,vr)
+ pan(basis,weather,close,choir)
  if(now-previous>22)slow++
  previous=now
  if(++count%100===0){
@@ -84,7 +84,7 @@ button.onclick=async()=>{
 function cover(){
  if(!renderer||started)return
  renderer.size(Math.min(1.7,Math.sqrt(1500000/(innerWidth*innerHeight))))
- renderer.draw(2,X(.12),false)
+ renderer.draw(2,X(.12),false,true)
 }
 addEventListener('resize',cover)
 materials().then(images=>{renderer=theatre(canvas,images);cover();ready()}).catch(e=>{label.textContent='Unable to load';note.textContent=e.message;console.error(e)})

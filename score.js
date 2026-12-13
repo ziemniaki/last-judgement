@@ -80,8 +80,12 @@ function score(ctx,start){
   }
   next=at+gap
  }
- let approaching=false
- return (basis,weather=.5,close=0)=>{
+ const sound=foundry(ctx,start,master,space)
+ let approaching=false,nextPan=0
+ return (basis,weather=.5,close=0,choir)=>{
+  sound(choir,basis)
+  if(ctx.currentTime<nextPan)return
+  nextPan=ctx.currentTime+.055
   const t=ctx.currentTime-start
   if(close>.46&&!approaching){
    approaching=true
@@ -94,5 +98,116 @@ function score(ctx,start){
   if(close<.08)approaching=false
   if(t+2>next)phrase(Math.max(next,t+.06),weather)
   voices.forEach((v,i)=>v.pan.setTargetAtTime(.86*(Math.sin(i*Math.PI/4)*basis[0]-Math.cos(i*Math.PI/4)*basis[2]),ctx.currentTime,.065))
+ }
+}
+
+// Buffers are made once. All subsequent voices share them, including the
+// sub-frame stutters, whose spacing is specified on the audio clock.
+function foundry(ctx,start,master,space,random=Math.random){
+ const sr=ctx.sampleRate,{sin,cos,exp,PI}=Math,tau=2*PI
+ function buffer(seconds,sample){
+  const b=ctx.createBuffer(1,Math.round(seconds*sr),sr),a=b.getChannelData(0)
+  for(let i=0;i<a.length;i++)a[i]=sample(i/sr,i,a.length)
+  return b
+ }
+ const tools=Array.from({length:24},(_,j)=>{
+  const length=.022+.106*random(),f=380+random()*2100
+  let phase=0,held=0
+  return buffer(length,(t,i,n)=>{
+   const u=i/n,k=exp(-6*u)
+   phase+=tau*(f+(j%3===0?5400*k:1500*u))/sr
+   if(i%(2+j%7)===0)held=random()*2-1
+   const sig=sin(phase+2.7*k*sin(phase*1.423))
+   const gate=j%3===2&&u%.19>.103?.06:1
+   return (.64*sig+.22*held+.13*sin(phase*2.7))*exp(-4*u)*gate*Math.min(1,t*2800,(n-i)/70)
+  })
+ })
+ const cracks=Array.from({length:4},(_,j)=>{
+  let old=0,phase=0
+  return buffer(1.7,(t,i,n)=>{
+   const noise=random()*2-1,high=noise-old;old=noise
+   phase+=tau*(39+j*4+198*exp(-23*t))/sr
+   const fracture=.23*high*exp(-t*7)*(sin(87*t+j+4*sin(45*t))>-.3?1:.08)
+   return Math.min(t*850,1,(n-i)/800)*(fracture+.49*sin(phase)*exp(-t*3.9)+.14*sin(phase*3.02)*exp(-t*6))
+  })
+ })
+ // Two damped recirculating paths feed the existing stereo impulse response.
+ const sky=ctx.createGain()
+ for(const dt of [.347,.529]){
+  const delay=ctx.createDelay(1),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+  delay.delayTime.value=dt;filter.type='lowpass';filter.frequency.value=3700
+  gain.gain.value=.73
+  sky.connect(delay);delay.connect(filter);filter.connect(gain);gain.connect(delay);gain.connect(space)
+ }
+ const send=ctx.createGain();send.gain.value=.16;send.connect(space)
+ function channel(){
+  const p=ctx.createStereoPanner()
+  p.connect(master);p.connect(send)
+  return p
+ }
+ const impact=channel(),wet=ctx.createGain()
+ wet.gain.value=.83;impact.connect(wet);wet.connect(sky);wet.connect(space)
+ function play(b,p,level,rate,time){
+  const node=ctx.createBufferSource(),g=ctx.createGain()
+  node.buffer=b;node.playbackRate.value=rate;g.gain.value=level
+  node.connect(g);g.connect(p);node.start(time)
+ }
+ const motors=Array.from({length:10},(_,i)=>{
+  const p=channel(),gain=ctx.createGain(),loop=ctx.createBufferSource()
+  const f=147+23*i
+  loop.buffer=buffer(1,(t,k,n)=>{
+   const a=tau*k/n
+   return (.34+.21*sin(a*(17+i))+.15*cos(3*a))*sin(f*a+1.4*sin(a*(f+41))+.3*sin(7*a))
+  })
+  gain.gain.value=0;loop.loop=true;loop.connect(gain);gain.connect(p);loop.start(start)
+  return {p,gain,loop}
+ })
+ let serial=0,nextCut=0,nextMove=0,nextPan=0
+ const pick=()=>tools[Math.floor(random()*tools.length)]
+ return (s,m)=>{
+  const time=ctx.currentTime
+  if(!s||time<start)return
+  const side=(x,y,z)=>.95*(x*m[0]+y*m[1]+z*m[2])/Math.max(.001,Math.hypot(x,y,z))
+  if(time>=nextPan){
+   nextPan=time+.032
+   impact.pan.setTargetAtTime(side(...s.site),time,.036)
+   for(let j=0;j<10;j++){
+    // The nearest worker in each pod takes over its Doppler voice.
+    let f=s.flock[j]
+    for(let i=j+10;i<s.flock.length;i+=10)if(s.flock[i].dist<f.dist)f=s.flock[i]
+    if(!f.dist)continue
+    const {p,gain,loop}=motors[j],v=Math.min(1,f.speedNow/8)
+    const near=1/(.4+f.dist**1.65)
+    p.pan.setTargetAtTime(side(f.x,f.y,f.z),time,.032)
+    gain.gain.setTargetAtTime((.029+.083*v)*near+.003*s.heat,time,.042)
+    loop.playbackRate.setTargetAtTime(Math.max(.52,Math.min(2.4,.74+.67*v-.039*f.radial+.34*s.heat)),time,.038)
+   }
+  }
+  if(s.serial!==serial){
+   serial=s.serial
+   const at=time+.008
+   play(cracks[Math.floor(random()*4)],impact,.57,.86+.26*random(),at)
+   for(let j=0;j<25;j++){
+    const p=j<7?impact:motors[j%10].p
+    play(pick(),p,.099*(1-j/34),.35+random()*1.34,at+.67*(j/25)**2+random()*.007)
+   }
+   nextCut=time+.75
+  }
+  if(s.events.length&&time>=nextCut){
+   const i=s.events[0],f=s.flock[i],p=motors[i%10].p
+   const rate=.52+.39*random()+.036*Math.min(12,f.speedNow)
+   const level=.1/(1+.095*f.dist)
+   const b=pick()
+   play(b,p,level,rate,time+.006)
+   if(random()<s.heat*.48){
+    for(let k=1;k<=3;k++)play(b,p,level*.58,rate*(1+.07*k),time+.006+.013*k)
+   }
+   nextCut=time+(.023+random()*.076)*(1.36-s.heat)
+  }
+  if(time>=nextMove){
+   const i=Math.floor(random()*10),f=s.flock[i]
+   if(f.dist)play(pick(),motors[i].p,.046/(1+.1*f.dist),.36+.07*Math.min(13,f.speedNow),time+.006)
+   nextMove=time+.07+random()*.29
+  }
  }
 }

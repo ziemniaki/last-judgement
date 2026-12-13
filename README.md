@@ -1,8 +1,13 @@
-# The Last Judgement · Dies Irae V · Cor Mundi
+# The Last Judgement · Dies Irae VI · Cor Mundi · Seraphim
 
-[Enter the work](https://ziemniaki.github.io/last-judgement/?v=9)
+[Enter the work](https://ziemniaki.github.io/last-judgement/?v=10)
 
 A perpetual oratorio for a single witness. A vein of light passes under the teeth of a brass wheel. Follow it around your head and it passes over them. A second, smaller pulse follows the first. The instrument is alive.
+
+## Seraphim
+Ten flights of twelve six-winged workers orbit the instrument. Two carry on circling while the others gather. A work site follows the moving centreline of a strand. The workers align with their neighbours, keep their distance and converge on a hexagonal pattern in the tangent plane of the site. Their steps accelerate until the joint gives way. The next site, the time spent there and the paths of the fragments vary from one passage to another.
+
+Each flight has a head-relative motor voice. The nearest worker controls its speed, pitch bend and level. Weld events trigger short bursts of frequency modulation and gated noise. During overload, a falling bass transient and a cloud of cuts excite two damped delays feeding the same stereo reverberation as the choir. The GPU draws all workers and both broken shock fronts in one additional draw per eye. The software fallback simplifies the wings and trails.
 
 ## Cardboard
 Open in Safari over HTTPS. Hide the toolbar or launch from the Home Screen for more display space. Unlock rotation. Use headphones at a comfortable volume. Sit facing forward, turn the phone sideways, tap Enter Cardboard and grant motion access. Place the phone in the viewer during the eight-second lead-in. Face forward until the sound begins. There are no further controls. Switch away to pause or close the tab to end.
