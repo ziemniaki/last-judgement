@@ -26,3 +26,5 @@ WebGL 2 uses one instanced indexed draw per eye for the weave, with premultiplie
 The audio clock drives the image. Web Audio schedules inharmonic bells, formant spectra, air and high metallic grains in eight head-relative groups. An ascending series of partials circles the listener as the alphabet approaches.
 
 Serve this folder as static files. Desktop development works with python3 -m http.server on localhost. A phone needs HTTPS for motion permission.
+
+Run `node tests/lattice.cjs` to check axis-aligned travel, crew changes and the viewer exclusion zone over a seeded three-minute simulation.

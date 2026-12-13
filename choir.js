@@ -73,7 +73,7 @@ function murmuration(rand=Math.random){
  }
  function fly(f,p,dt){
   if(f.axis<0&&now>=f.until){
-   if(!f.dest)dispatch(f,p)
+   if(!f.dest||f.task!==p.mode){dispatch(f,p);f.task=p.mode;f.flash=0}
    // Traverse one edge at a time. Never cut a corner through the viewer.
    let best=0
    for(let j=0;j<3;j++){
