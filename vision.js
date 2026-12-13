@@ -6,7 +6,7 @@ function theatre(canvas,images){
  precision highp float;
  uniform float t,eye,aspect,zoom;
  uniform mat3 basis;
- uniform sampler2D horizon,icons,scripture,flux;
+ uniform sampler2D horizon,icons;
  const float pi=3.14159265;
  mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
  float hash(float x){return fract(sin(x*13.483)*4231.7);}
@@ -22,8 +22,8 @@ function theatre(canvas,images){
   }
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
   gl.useProgram(p)
-  let u={};for(let k of ['t','eye','aspect','basis','zoom','icons','scripture','flux','frame','dual','layers[0]','weather'])u[k]=gl.getUniformLocation(p,k)
-  gl.uniform1i(u.icons,1);gl.uniform1i(u.scripture,2);gl.uniform1i(u.flux,3);gl.uniform1i(u.frame,4)
+  let u={};for(let k of ['t','eye','aspect','basis','zoom','icons','frame','dual','layers[0]','weather'])u[k]=gl.getUniformLocation(p,k)
+  gl.uniform1i(u.icons,1);gl.uniform1i(u.frame,4)
   return {p,u}
  }
  const screen=`out vec2 uv;
@@ -54,57 +54,59 @@ function theatre(canvas,images){
  }
  vec2 quad(){int k=gl_VertexID%6;return vec2(k==1||k==2||k==4?1.:0.,k==2||k==4||k==5?1.:0.);}
  `
- // Columns hold the radial basis, radius, angular extents and atlas coordinates.
+ // Indexed grid shared by all strands. One full turn, including both seam edges.
  const paint=program(project+`
- uniform vec4 layers[216];
- out vec2 st,q0;
- flat out int id;
- out float opacity,power;
+ uniform vec4 layers[144];
+ out vec2 uv;
+ out float path;
+ out float charge,light;
+ flat out vec3 mat;
  void main(){
- int j=gl_InstanceID*4,tile=gl_VertexID/6;
- vec4 X=layers[j],Y=layers[j+1],Z=layers[j+2],s=layers[j+3];
- id=int(s.x);
- vec2 q=(vec2(tile%16,tile/16)+quad())/vec2(16.,10.);
- vec2 xy=(q-.5)*vec2(Y.w,Z.w);
- vec3 dir;
- if(id>=4&&id<=6){
- float lat=id==5?-.71:id==6?.87:.62-.6*(Z.w-.24)/.64;
- float a=xy.x,b=xy.y+lat;
- dir=vec3(sin(a)*cos(b),sin(b),cos(a)*cos(b));
- dir.yz=rot(lat)*dir.yz;
- }else{
- float r=max(length(xy),.00001);
- dir=vec3(xy*sin(r)/r,cos(r));
- }
- vec3 p=mat3(X.xyz,Y.xyz,Z.xyz)*dir;
- project(p*X.w);
- q0=vec2(q.x,1.-q.y);
- if(id<4)st=(vec2(id%2,id/2)+mix(vec2(.003),vec2(.997),q0))*.5;
- else if(id<7)st=vec2(s.z+s.w*q0.x,(float(id-4)+q0.y)/3.);
- else st=vec2((float(id-7)+q0.x)*.5,q0.y);
- opacity=s.y;
- power=.5+.5*sin(dot(p,vec3(4.,8.,5.))-1.6*t+float(id));
- }`,`in vec2 st,q0;flat in int id;in float opacity,power;out vec4 color;
+ int j=gl_InstanceID*6;
+ vec4 X=layers[j],Y=layers[j+1],Z=layers[j+2],s=layers[j+3],wave=layers[j+4],bio=layers[j+5];
+ float u=float(gl_VertexID%161)/160.,v=float(gl_VertexID/161)/4.;
+ float a=2.*pi*u,b=wave.x*a+wave.z;
+ float tilt=bio.x*sin(b+.7);
+ float offset=(.5-v)*Z.w;
+ float lat=Y.w+wave.y*sin(b)+offset*cos(tilt);
+ float radius=X.w*(1.+wave.w*cos(b)+offset*sin(tilt));
+ vec3 dir=vec3(sin(a)*cos(lat),sin(lat),-cos(a)*cos(lat));
+ vec3 eccentric=vec3(.23,.067,-.18)*smoothstep(2.,5.,X.w);
+ project(mat3(X.xyz,Y.xyz,Z.xyz)*(dir*radius+X.w*eccentric));
+ uv=vec2(u*s.z,v);
+ float q=a-s.w;
+ path=q/(2.*pi);
+ charge=pow(.5+.5*cos(q*3.),18.)+.55*pow(.5+.5*cos(q*7.+wave.z),16.);
+ light=.78+.22*cos(b)+.15*bio.z+.28*weather;
+ mat=vec3(s.xy,bio.y);
+ }`,`in vec2 uv;in float path;in float charge,light;flat in vec3 mat;out vec4 color;
  void main(){
- vec4 v=id<4?texture(icons,st):id<7?texture(scripture,st):texture(flux,st);
- float r=length(q0-.5);
- float mask=opacity;
- if(id>=7){
- mask*=1.-smoothstep(.425,.498,r);
- v.rgb*=id==7?vec3(.58,.93,1.28):vec3(1.,.83,.56);
+ float row=mat.x,v=uv.y;
+ vec4 ink=texture(icons,vec2(uv.x,(row+v)/6.));
+ float edge=smoothstep(0.,.098,min(v,1.-v));
+ float alpha=edge*mat.y;
+ float pulse=charge;
+ vec3 tint=vec3(1.,.51,.14);
+ if(row==1.||row==3.){
+ tint=vec3(.08,.72,1.);
+ ink.rgb*=vec3(.59,1.04,1.22);
  }
- if(id==0||id==1)mask*=1.-smoothstep(.435,.499,r);
- if(id==4)mask*=smoothstep(0.,.16,q0.y)*(1.-smoothstep(.81,1.,q0.y));
- vec3 radiance=vec3(0.);
- if(id==2||id==0){
- float f=length(q0-vec2(.5,.45));
- radiance=vec3(1.,.47,.12)*(.24+.27*power)*exp(-9.*f);
- }
- if(id==4)radiance+=vec3(.03,.25,.4)*(.2+power)*exp(-abs(q0.y-.44)*8.);
- if(v.a*mask<.008&&length(radiance)*mask<.007)discard;
- float shine=.83+.24*power+.62*pow(power,9.)+weather*.21;
- if(id==5||id==6)shine*=.69;
- color=vec4((v.rgb*shine+radiance)*mask*fade(),v.a*mask);
+ if(row==5.){tint=vec3(1.,.047,.012);pulse+=mat.z*.84;}
+ float d=abs(v-.5);
+ float wire=exp(-d*19.);
+ float glow=exp(-d*6.);
+ float current=row==4.?0.:row==3.?.10:row==5.?.61:.4;
+ vec3 aura=tint*(glow*(.056+.48*pulse)+wire*(.18+1.16*pulse))*current;
+ // Short trains of impulses ride individual fibres.
+ vec2 packet=vec2(fract(path*3.+.5)-.5,(v-.5)*.24);
+ float point=length(packet);
+ float echo=length(packet+vec2(.031,0.));
+ aura+=current*(tint+vec3(.44))*(3.4*exp(-point*94.)+1.53*exp(-echo*162.));
+ float shine=light*(.79+.72*pulse);
+ if(row==4.)shine*=.81;
+ if(row==5.)shine*=1.34;
+ if((ink.a+aura.r+aura.b)*alpha<.012)discard;
+ color=vec4((ink.rgb*shine+aura)*alpha*fade(),ink.a*alpha);
  }`)
   // Loose leaves of the book, folded around their central spine.
  const leaves=program(project+`out vec2 st;out float shade;flat out float n;
@@ -158,7 +160,7 @@ function theatre(canvas,images){
  function tex(i,img){
  gl.activeTexture(gl.TEXTURE0+i)
  let id=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,id)
- for(let k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,i==0&&k==gl.TEXTURE_WRAP_S?gl.REPEAT:gl.CLAMP_TO_EDGE)
+ for(let k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,img&&k==gl.TEXTURE_WRAP_S?gl.REPEAT:gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  if(img){
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
@@ -170,6 +172,13 @@ function theatre(canvas,images){
  }
  images.forEach((v,i)=>tex(i,v))
  const fb=gl.createFramebuffer(),depth=gl.createRenderbuffer(),frame=tex(4),world=procession()
+ const indices=[]
+ for(let y=0;y<4;y++)for(let x=0;x<160;x++){
+  const i=y*161+x
+  indices.push(i,i+1,i+161,i+161,i+1,i+162)
+ }
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
+ gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW)
  function size(scale){
  let w=canvas.width=2*Math.round(canvas.clientWidth*scale/2),h=canvas.height=Math.round(canvas.clientHeight*scale)
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
@@ -192,11 +201,11 @@ function theatre(canvas,images){
  gl.enable(gl.DEPTH_TEST)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
  use(paint);gl.uniform4fv(paint.u['layers[0]'],data)
- gl.drawArraysInstanced(gl.TRIANGLES,0,16*10*6,data.length/16)
+ gl.drawElementsInstanced(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0,data.length/24)
  gl.disable(gl.BLEND)
- use(leaves);gl.drawArraysInstanced(gl.TRIANGLES,0,12,32)
+ use(leaves);gl.drawArraysInstanced(gl.TRIANGLES,0,12,15)
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false)
- use(dust);gl.drawArrays(gl.POINTS,0,2200);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
+ use(dust);gl.drawArrays(gl.POINTS,0,1450);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.useProgram(lens.p);gl.uniform1i(lens.u.dual,dual?1:0);gl.drawArrays(gl.TRIANGLES,0,3)
  return {weather,close}

@@ -1,24 +1,5 @@
 // CPU path for browsers without WebGL. Interpolate directions in small tiles.
 function lantern(canvas,images){
- // Feather the circular effects before drawing them onto tangent planes.
- function maskSheet(index,rows,start){
-  const src=images[index],veil=document.createElement('canvas'),vctx=veil.getContext('2d')
-  veil.width=src.width;veil.height=src.height;vctx.drawImage(src,0,0)
-  const r=src.width/4
-  for(let i=0;i<rows*2;i++){
-   const x=r*(1+2*(i%2)),y=r*(1+2*Math.floor(i/2))
-   vctx.save()
-   vctx.beginPath();vctx.rect(x-r,y-r,2*r,2*r);vctx.clip()
-   vctx.globalCompositeOperation='destination-in'
-   const g=vctx.createRadialGradient(x,y,r*start,x,y,r)
-   g.addColorStop(0,'white');g.addColorStop(1,'transparent')
-   vctx.fillStyle=g;vctx.fillRect(x-r,y-r,2*r,2*r)
-   vctx.restore()
-  }
-  images[index]=veil
- }
- maskSheet(3,1,.84)
- maskSheet(1,2,.87)
   const world=procession(),c=canvas.getContext('2d',{alpha:false}),sheet=document.createElement('canvas'),s=sheet.getContext('2d')
  const pixels=new Uint32Array(images[0].getContext('2d').getImageData(0,0,2048,1024).data.buffer)
  let buf,out,w,h
@@ -67,38 +48,37 @@ function lantern(canvas,images){
  let u=w/2+f*(x*m[0]+y*m[1]+z*m[2]-(dual?(i-.5)*.062:0))/depth,v=h/2-f*(x*m[3]+y*m[4]+z*m[5])/depth
  return [u,v,f/depth]
  }
- // The fallback samples the same rotated sphere bases and atlas rectangles.
- for(let j=0;j<data.length;j+=16){
- const id=data[j+12],r=data[j+3],sw=data[j+7],sh=data[j+11]
- const band=id>=4&&id<=6
- const atlas=images[id<4?1:band?2:3]
- const sx=id<4?id%2*.5:band?data[j+14]:(id-7)*.5
- const sy=id<4?Math.floor(id/2)*.5:band?(id-4)/3:0
- const tw=band?data[j+15]:.5,th=id<4?.5:band?1/3:1
- const lat=id===5?-.71:id===6?.87:.62-.6*(sh-.24)/.64
- const nx=band?8:1
- const sb=Math.sin(lat),cb=Math.cos(lat)
- function point(u,v){
-  let x=u,y=v,z=1
-  if(band){
-   const b=Math.cos(v+lat),e=Math.sin(v+lat),g=Math.cos(u)*b
-   x=Math.sin(u)*b;y=cb*e-sb*g;z=sb*e+cb*g
+ // Sample the closed meshes as short tangent strips, then sort per eye.
+ const strips=[],tau=2*Math.PI
+ for(let j=0;j<data.length;j+=24){
+  const row=data[j+12],r=data[j+3],width=data[j+11],repeat=data[j+14]
+  const n=repeat*Math.ceil((row===2?90:156)/repeat)
+  const k=Math.max(0,Math.min(1,(r-2)/3)),e=k*k*(3-2*k)
+  function point(a,v){
+   const b=data[j+16]*a+data[j+18],tilt=data[j+20]*Math.sin(b+.7)
+   const lat=data[j+7]+data[j+17]*Math.sin(b)+v*width*Math.cos(tilt)
+   const d=1+data[j+19]*Math.cos(b)+v*width*Math.sin(tilt)
+   const x=d*Math.sin(a)*Math.cos(lat)+.23*e,y=d*Math.sin(lat)+.067*e,z=-d*Math.cos(a)*Math.cos(lat)-.18*e
+   return project(r*(x*data[j]+y*data[j+4]+z*data[j+8]),r*(x*data[j+1]+y*data[j+5]+z*data[j+9]),r*(x*data[j+2]+y*data[j+6]+z*data[j+10]))
   }
-  return project(r*(x*data[j]+y*data[j+4]+z*data[j+8]),r*(x*data[j+1]+y*data[j+5]+z*data[j+9]),r*(x*data[j+2]+y*data[j+6]+z*data[j+10]))
+  for(let col=0;col<n;col++){
+   const a=tau*(col+.5)/n,p=point(a,0)
+   if(!p||p[0]<-.35*h||p[0]>w+.35*h||p[1]<-.35*h||p[1]>h*1.35)continue
+   const q=point(a+tau/n*.01,0),b=point(a,-.01)
+   if(!q||!b)continue
+   const pulse=(.5+.5*Math.cos((a-data[j+15])*3))**18
+   const alpha=Math.min(1,data[j+13]*(.79+.49*pulse+(row===5?data[j+21]*.37:0)))
+   strips.push({p,q,b,row,alpha,sx:(col*repeat%n)*1536/n,sw:1536*repeat/n})
+  }
  }
- const alpha=data[j+13]
- c.globalCompositeOperation=id===4||id>=7?'lighter':'source-over'
- for(let col=0;col<nx;col++){
-  const u=((col+.5)/nx-.5)*sw,p=point(u,0)
-  if(!p||p[0]<-w||p[0]>2*w||p[1]<-h||p[1]>2*h)continue
-  const right=point(u+sw/nx*.002,0),down=point(u,-sh*.002)
-  if(!right||!down)continue
-  const distance=Math.min(p[0]/w,1-p[0]/w,p[1]/h,1-p[1]/h)
-  c.globalAlpha=alpha*Math.min(1,Math.max(0,1.05+distance*2.7))*(.91+.09*Math.sin(t*1.6+j))
-  c.save();c.transform((right[0]-p[0])*500,(right[1]-p[1])*500,(down[0]-p[0])*500,(down[1]-p[1])*500,p[0],p[1])
-  c.drawImage(atlas,(sx+tw*col/nx)*atlas.width,sy*atlas.height,tw/nx*atlas.width,th*atlas.height,-.5,-.5,1,1)
+ strips.sort((a,b)=>a.p[2]-b.p[2])
+ for(const {p,q,b,row,alpha,sx,sw} of strips){
+  c.save()
+  c.globalAlpha=alpha
+  c.globalCompositeOperation=row===0||row===4?'source-over':'lighter'
+  c.transform((q[0]-p[0])*100,(q[1]-p[1])*100,(b[0]-p[0])*100,(b[1]-p[1])*100,p[0],p[1])
+  c.drawImage(images[1],sx,row*256,sw,256,-.535,-.5,1.07,1)
   c.restore()
- }
  }
  c.globalCompositeOperation='source-over'
   c.globalAlpha=1

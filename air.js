@@ -37,5 +37,34 @@ async function materials(){
  }))
  const sky=document.createElement('canvas');sky.width=2048;sky.height=1024
  sky.getContext('2d').putImageData(new ImageData(air(),2048,1024),0,0)
- return [sky,...await sheets]
+ const [seal,script,light]=await sheets
+ return [sky,loom(seal,script,light)]
+}
+
+// Turn annular paintings into periodic lengths of material once at startup.
+function unravel(src,width,dst,row,cx,cy,inner,outer){
+ for(let x=0;x<1536;x++){
+  const a=x*Math.PI/768,c=Math.cos(a),s=Math.sin(a)
+  for(let y=0;y<256;y++){
+   const r=outer+(inner-outer)*y/255
+   dst[(row*256+y)*1536+x]=src[Math.round(cy+r*s)*width+Math.round(cx+r*c)]
+  }
+ }
+}
+function loom(seal,script,light){
+ const atlas=document.createElement('canvas'),tmp=document.createElement('canvas')
+ atlas.width=1536;atlas.height=1536
+ const c=atlas.getContext('2d'),ctx=tmp.getContext('2d',{willReadFrequently:true})
+ function pixels(img){
+  tmp.width=img.width;tmp.height=img.height;ctx.drawImage(img,0,0)
+  return new Uint32Array(ctx.getImageData(0,0,tmp.width,tmp.height).data.buffer)
+ }
+ const dst=c.createImageData(1536,768),out=new Uint32Array(dst.data.buffer)
+ unravel(pixels(seal),seal.width,out,0,940,908,100,294)
+ const p=pixels(light)
+ unravel(p,light.width,out,1,443,444,175,442)
+ unravel(p,light.width,out,2,1330,444,172,442)
+ c.putImageData(dst,0,0)
+ c.drawImage(script,0,768,1536,768)
+ return atlas
 }
